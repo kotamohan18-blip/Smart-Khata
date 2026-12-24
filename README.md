@@ -1,26 +1,46 @@
 # Smart Khata — Digital Credit and Repayment Management System
 
-Smart Khata is a full-stack MERN application with an optional FastAPI ML advisory service for retail shopkeepers to manage customers, credit entries (debts), OTP-verified debt confirmations, disputes, append-only payments and reversals, automated reminder scheduling, and live operational dashboards.
+Smart Khata is a full-stack MERN application with an optional FastAPI ML advisory service for small retail shops that extend informal credit (*khata*) to regular customers.
 
-> **Important ML Disclaimer:** The repayment-risk advisory model in `ml/` was trained exclusively on **artificially generated synthetic data**. It is **not** validated for real-world repayment prediction and must **not** be used for credit approval, debt creation, customer eligibility, or payment decisions.
-
----
-
-## 1. Feature Overview
-
-### Implemented & Verified
-- **Shopkeeper Authentication:** Email/password registration and login (`bcrypt`), Google Sign-In / Google registration / password-confirmed Google account linking, recovery email OTP verification, forgot-password OTP reset, and `tokenVersion` session revocation.
-- **Session & Web Security:** `HttpOnly` JWT cookie (`smart_khata_auth`), double-submit CSRF cookie + `X-CSRF-Token` header (`smart_khata_csrf`), `Origin`/`Referer` validation, `Helmet` headers, explicit `CORS_ALLOWED_ORIGINS` allowlist, rate limiting, and global payload sanitization (`__proto__`, `constructor`, `prototype`, `$`-prefixed operators, depth `> 10`).
-- **Tenant Isolation:** Every shopkeeper-protected query and mutation is scoped to `req.shopId` derived from the verified session. Cross-shop access returns `404`.
-- **Customer Management & Ledger:** Shop-scoped customer directory, search, summaries, and per-customer credit/payment ledgers.
-- **Debt Lifecycle & Confirmation:** Server-generated `transactionId`, shop-local calendar due dates (default `Asia/Kolkata`), public customer OTP confirmation (`/confirm`), public dispute submission (`/dispute`), shopkeeper dispute resolution, and unpaid debt cancellation.
-- **Payments & Append-Only Reversals:** Integer-paise calculations, multi-document MongoDB transactions on replica set `rs0`, shop-scoped `Idempotency-Key` replay protection, partial/full repayments, append-only `PaymentReversal` records, and automatic `settled <-> confirmed` reconciliation.
-- **Operational Dashboard & Reminders:** Live backend-authoritative dashboard metrics, configurable reminder intervals and opt-in consent rules, idempotent reminder job scheduling, and atomic worker claiming (`dev_console` SMS/email blocked in production).
-- **Advisory ML Service (Optional):** Standalone FastAPI service protected by `X-Internal-ML-Key` (`hmac.compare_digest`), exposing `GET /health` and `POST /predict` over the canonical 10-feature numeric contract with zero PII. The main MERN application operates fully even if the ML service is offline (`/repayment-advisory` returns `503`).
+> **Synthetic ML Disclaimer:** The optional repayment-risk advisory service in `ml/` uses a model trained exclusively on **artificially generated synthetic data**. It is **not** validated for real-world repayment prediction and must **not** be used for credit approval, debt creation, customer eligibility, or payment decisions.
 
 ---
 
-## 2. Architecture
+## Problem Statement
+
+Neighborhood retail shopkeepers routinely track customer credit in paper notebooks, leading to missed entries, disputed balances, unclear repayment histories, and forgotten follow-ups. Smart Khata serves two primary users:
+
+- **Shopkeepers:** Create shop-scoped customer records, record credit entries and partial/full repayments, resolve disputes, review append-only reversal history, manage reminders, and monitor live outstanding balances.
+- **Customers:** Confirm credit entries via OTP (`/confirm`) and raise disputes against inaccurate entries (`/dispute`) without needing a shopkeeper account.
+
+Digital transaction confirmation, immutable payment/reversal tracking, and transparent dispute histories reduce ambiguity between both parties.
+
+---
+
+## Key Features
+
+- **Shopkeeper Authentication:** Email/password registration and login (`bcrypt`), Google Sign-In / Google registration / password-confirmed Google account linking, recovery email OTP verification, forgot-password OTP reset, and `tokenVersion`-based session revocation.
+- **Customer Management & Ledgers:** Shop-scoped customer directory, search, summaries, and per-customer credit/payment ledgers.
+- **Debt Lifecycle & Confirmation:** Server-generated `transactionId`, shop-local calendar due dates (default `Asia/Kolkata`), public OTP confirmation (`/confirm`), public dispute submission (`/dispute`), shopkeeper dispute resolution, and unpaid debt cancellation.
+- **Payments & Append-Only Reversals:** Partial and full repayments, shop-scoped `Idempotency-Key` replay protection, append-only `PaymentReversal` records, and automatic `settled <-> confirmed` reconciliation.
+- **Live Dashboard & Reminders:** Backend-authoritative summary metrics, reminder opt-in/consent checks, configurable intervals, idempotent job scheduling, and a standalone worker (`backend/src/worker.js`).
+- **Optional Advisory ML Service:** Standalone FastAPI service (`GET /health`, `POST /predict`) accepting strictly 10 numeric, non-PII features over an internal shared-secret header (`X-Internal-ML-Key`). The core MERN application operates normally even if the ML service is stopped.
+
+---
+
+## Key Engineering Decisions
+
+- **Integer paise arithmetic:** Monetary calculations convert INR amounts (`<= 2` decimal places, capped at `1_000_000_000` INR per single entry) to exact integer paise (`1 INR = 100 paise`) to eliminate floating-point rounding drift.
+- **MongoDB replica-set ACID transactions:** Multi-document writes for payments, reversals, dispute resolutions, and cancellations run inside transactions on replica set `rs0` (`REQUIRE_DB_TRANSACTIONS` defaults to `true` in production).
+- **Append-only financial & audit history:** `PaymentReversal` and `DebtDisputeEvent` collections block updates/deletions via Mongoose middleware, and debt status changes append to `statusHistory` rather than overwriting past states.
+- **Shop-scoped idempotency:** Payment and reversal creation require/support `Idempotency-Key` scoped to `req.shopId`; identical retries replay the original result (`200`), while mismatched payloads under the same key are rejected (`409`).
+- **`HttpOnly` cookie sessions + CSRF protection:** Auth JWTs are issued solely in the `HttpOnly` `smart_khata_auth` cookie (never returned in JSON or stored in Web Storage; `Authorization: Bearer` fallback is disabled). State-changing requests verify the double-submit `smart_khata_csrf` / `X-CSRF-Token` pair and `Origin`/`Referer` against `CORS_ALLOWED_ORIGINS`.
+- **Tenant isolation & authorization boundaries:** Every shopkeeper-protected endpoint derives `req.shopId` and `req.userId` exclusively from the verified session and validates nested resource ownership chains (`Payment` → `Debt` → `Shop`). Cross-shop lookups return `404`.
+- **Synthetic-only ML isolation:** Real customer repayment history is currently insufficient to train a validated model. The ML service runs on a private internal Docker network (`ml_net`), accepts zero PII, and returns advisory-only outputs clearly marked as synthetic demonstrations.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -40,133 +60,229 @@ flowchart LR
 
 ---
 
-## 3. Technology Stack
+## Project Structure
 
-- **Frontend:** React 19, Vite 8, React Router 7, JavaScript (no TypeScript)
-- **Backend:** Node.js (ES Modules), Express 5, Mongoose 9, `bcrypt`, `jsonwebtoken`, `helmet`, `cors`, `google-auth-library`, `nodemailer`
-- **Database:** MongoDB 7 (replica set `rs0` for multi-document ACID transactions)
-- **ML Service (optional):** Python 3.12, FastAPI, Pydantic v2, scikit-learn, pandas, NumPy, joblib
-- **Containers:** Docker & Docker Compose (`docker-compose.yml` for local dev, `docker-compose.prod.yml` single-host template)
+```text
+smart-khatha/
+├── backend/
+│   ├── src/
+│   │   ├── config/          # db.js, cookies.js, security.js
+│   │   ├── controllers/     # Route handlers (auth, customer, debt, payment, reversal, dispute, reminder, advisory, shop, health)
+│   │   ├── middleware/      # authMiddleware, csrfMiddleware, inputSanitizer, rateLimiter, errorHandler
+│   │   ├── models/          # Mongoose schemas (User, Shop, Customer, Debt, Payment, PaymentReversal, DebtDisputeEvent, ReminderJob, etc.)
+│   │   ├── routes/          # Express route definitions
+│   │   ├── services/        # balanceService, ledgerService, emailService, smsService, googleAuthService, reminderService, mlClient, mlFeatureService
+│   │   ├── utils/           # financialLock, reminderWorkerPolicy, shopValidation, temporalValidation
+│   │   ├── app.js           # Express app wiring
+│   │   ├── server.js        # Web API entrypoint
+│   │   └── worker.js        # Dedicated single-instance reminder worker entrypoint
+│   ├── scripts/             # Local dev password recovery script (env-configured, blocked in production)
+│   ├── tests/               # 32 Node test suites (unit + integration + E2E)
+│   ├── Dockerfile
+│   └── .env.example
+├── frontend/
+│   ├── src/
+│   │   ├── components/      # AppShell, ProtectedRoute, PublicOnlyRoute, RecordPaymentForm, RecordReversalForm, GoogleSignInButton
+│   │   ├── context/         # AuthContext (cookie session + single-flight logout)
+│   │   ├── pages/           # Dashboard, Customers, Debts, Payments, Settings, Login, Register, ForgotPassword, /confirm, /dispute
+│   │   ├── services/        # api.js, tokenStorage.js (in-memory CSRF only)
+│   │   └── utils/           # formatters.js, paymentBalance.js
+│   ├── tests/               # Frontend unit tests
+│   └── .env.example
+├── ml/
+│   ├── artifacts/           # metadata.json + served logistic_regression_synthetic_phase6b.joblib
+│   ├── data/                # Sample fixtures + reproducible synthetic CSVs
+│   ├── reports/             # Synthetic evaluation reports
+│   ├── src/                 # Pipeline modules + FastAPI service (src/api/)
+│   ├── tests/               # 14 pytest modules
+│   ├── Dockerfile
+│   ├── README.md            # Detailed ML & FastAPI service guide
+│   └── .env.example
+├── docker-compose.yml       # Local MongoDB 7 replica set (rs0)
+├── docker-compose.prod.yml  # Single-host production-style Compose template
+└── .env.example             # Root Docker MongoDB settings
+```
 
 ---
 
-## 4. Local Development Setup (Windows PowerShell)
+## Representative API Overview
+
+Protected routes require the `smart_khata_auth` `HttpOnly` cookie (and `X-CSRF-Token` on state-changing methods).
+
+| Area | Method | Path | Access |
+|---|---|---|---|
+| Operations | `GET` | `/api/health` | Public (liveness) |
+| Operations | `GET` | `/api/ready` | Public (DB & transaction readiness) |
+| Auth | `POST` | `/api/auth/register` | Public (rate-limited) |
+| Auth | `POST` | `/api/auth/login` | Public (rate-limited) |
+| Auth | `POST` | `/api/auth/logout` | Public / cookie + CSRF |
+| Auth | `GET` | `/api/auth/me` | Shopkeeper |
+| Auth | `POST` | `/api/auth/google` | Public (rate-limited) |
+| Auth | `POST` | `/api/auth/google/link` | Shopkeeper |
+| Auth | `POST` | `/api/auth/forgot-password` | Public (rate-limited) |
+| Shop | `GET` | `/api/shops/me/dashboard` | Shopkeeper |
+| Shop | `PATCH` | `/api/shops/me` | Shopkeeper |
+| Customers | `GET` / `POST` | `/api/customers` | Shopkeeper |
+| Customers | `GET` | `/api/customers/:id/ledger` | Shopkeeper |
+| Debts | `GET` / `POST` | `/api/debts` | Shopkeeper |
+| Debts | `POST` | `/api/debts/:id/request-confirmation` | Shopkeeper |
+| Debts | `POST` | `/api/debts/confirm` | Public (OTP + rate-limited) |
+| Debts | `POST` | `/api/debts/dispute` | Public (phone + rate-limited) |
+| Debts | `POST` | `/api/debts/:id/resolve-dispute` | Shopkeeper |
+| Debts | `POST` | `/api/debts/:id/cancel` | Shopkeeper |
+| Debts | `GET` | `/api/debts/:debtId/balance` | Shopkeeper |
+| Debts | `GET` | `/api/debts/:debtId/repayment-advisory` | Shopkeeper (optional ML) |
+| Payments | `GET` / `POST` | `/api/payments` | Shopkeeper (`Idempotency-Key` supported) |
+| Payments | `GET` / `POST` | `/api/payments/:paymentId/reversals` | Shopkeeper (`Idempotency-Key` required on POST) |
+| Reminders | `GET` | `/api/reminders` | Shopkeeper |
+| Reminders | `POST` | `/api/reminders/run` | Shopkeeper |
+
+---
+
+## Technology Stack
+
+- **Frontend:** React 19, Vite 8, React Router 7, JavaScript
+- **Backend:** Node.js (ES Modules), Express 5, Mongoose 9, `bcrypt`, `jsonwebtoken`, `helmet`, `cors`, `google-auth-library`, `nodemailer`
+- **Database:** MongoDB 7 (replica set `rs0` for multi-document ACID transactions)
+- **ML Service (optional):** Python 3.12, FastAPI, Pydantic v2, scikit-learn, pandas, NumPy, joblib
+- **Containers:** Docker & Docker Compose
+
+---
+
+## Local Development Setup
 
 ### Prerequisites
 - Node.js (LTS recommended)
-- Docker Desktop
-- Python 3.12 (only needed for the optional ML service)
+- Docker Desktop (or Docker Engine + Compose plugin)
+- Python 3.12 (required only for the optional ML service and the backend repayment-advisory E2E test)
 
 ### Step 1 — Environment Files
-Copy the example files (never commit real `.env` files):
 
+Copy the example templates (never commit real `.env` files):
+
+**Windows PowerShell:**
 ```powershell
 Copy-Item .env.example .env
 Copy-Item backend\.env.example backend\.env
 Copy-Item frontend\.env.example frontend\.env
+Copy-Item ml\.env.example ml\.env
 ```
 
-Update `backend\.env` with a strong random `JWT_SECRET` (at least 32 characters) and optional `GOOGLE_CLIENT_ID`, `EMAIL_PROVIDER`, and `ML_*` settings.
+**macOS / Linux (bash):**
+```bash
+cp .env.example .env
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+cp ml/.env.example ml/.env
+```
+
+Update `backend/.env` with a strong random `JWT_SECRET` (at least 32 characters). For local development without `CORS_ALLOWED_ORIGINS` set, defaults allow `http://localhost:5173` and `http://127.0.0.1:5173`. Set `ML_INTERNAL_API_KEY` to the same random secret in both `backend/.env` and `ml/.env` if running the ML service or `docker-compose.prod.yml`.
 
 ### Step 2 — Start MongoDB (Replica Set `rs0`)
 
-```powershell
+```bash
 docker compose up -d
 docker compose ps
 ```
 
-The compose healthcheck automatically initializes replica set `rs0` on `127.0.0.1:27017` using persistent volume `mongodb_data`.
+The Compose healthcheck initializes replica set `rs0` on `127.0.0.1:27017` using persistent volume `mongodb_data`.
 
 ### Step 3 — Start Backend (`http://localhost:5000`)
 
-```powershell
-Set-Location backend
+```bash
+cd backend
 npm install
 npm run dev
 ```
 
 ### Step 4 — Start Frontend (`http://localhost:5173`)
 
-```powershell
-Set-Location frontend
+```bash
+cd frontend
 npm install
 npm run dev -- --port 5173
 ```
 
 ### Step 5 — Optional FastAPI ML Service (`http://127.0.0.1:8000`)
 
+Use a Python virtual environment so dependencies stay isolated. See [`ml/README.md`](ml/README.md) for full details.
+
+> **Environment loading note:** `docker-compose.prod.yml` loads `ml/.env` via `env_file`. When running FastAPI locally with `uvicorn`, `ml/requirements.txt` does not include `python-dotenv`, so `ML_INTERNAL_API_KEY` must be exported directly in your shell environment. Keep `--reload` disabled outside local development.
+
+**Windows PowerShell:**
 ```powershell
 Set-Location ml
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:ML_INTERNAL_API_KEY = "replace-with-random-secret-matching-backend"
 uvicorn src.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Set matching `ML_SERVICE_URL=http://127.0.0.1:8000` and `ML_INTERNAL_API_KEY` in `backend\.env`.
+**macOS / Linux (bash):**
+```bash
+cd ml
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+export ML_INTERNAL_API_KEY="replace-with-random-secret-matching-backend"
+uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
 
 ---
 
-## 5. Environment Variables
+## Environment Variables
 
-See:
 - Root MongoDB Docker settings: [`.env.example`](.env.example)
 - Backend API & security settings: [`backend/.env.example`](backend/.env.example)
 - Frontend build settings (public only — never place secrets in `VITE_*`): [`frontend/.env.example`](frontend/.env.example)
 - FastAPI ML service settings: [`ml/.env.example`](ml/.env.example)
 
-Key production-critical variables in `backend/.env`:
-- `NODE_ENV=production`
-- `MONGO_URI` (replica set URI; `REQUIRE_DB_TRANSACTIONS` defaults to `true` in production)
-- `JWT_SECRET` (`>= 32` random characters; startup fails closed otherwise)
-- `CORS_ALLOWED_ORIGINS` (explicit comma-separated origins; replaces obsolete `CLIENT_URL`; wildcard `*` rejected)
-- `COOKIE_SAME_SITE` (`lax`, `strict`, or `none`; validated at production startup) & `COOKIE_SECURE=true` (forced `true` in production)
-- `TRUST_PROXY` (set to exact hop count e.g. `1` only behind a trusted reverse proxy)
+Production startup (`NODE_ENV=production`) fails closed if `JWT_SECRET` (`< 32` chars), `MONGO_URI`, `CORS_ALLOWED_ORIGINS` (empty or `*`), or `COOKIE_SAME_SITE` (must be `lax`, `strict`, or `none`) is missing or invalid. `REQUIRE_DB_TRANSACTIONS` defaults to `true` in production.
 
 ---
 
-## 6. Security Overview
+## Testing & Verification
 
-- **Authentication:** Cookie-only (`smart_khata_auth`, `HttpOnly`, `SameSite=Lax` default, `Secure` forced in production). `Authorization: Bearer` fallback is disabled. JWTs are never returned in JSON bodies or stored in `localStorage`/`sessionStorage`.
-- **CSRF Protection:** Double-submit `smart_khata_csrf` cookie matched via `crypto.timingSafeEqual` against `X-CSRF-Token`, plus `Origin`/`Referer` validation against `CORS_ALLOWED_ORIGINS`.
-- **Single-Flight Logout:** Concurrent logout triggers send at most one `POST /api/auth/logout`, and navigation waits for logout completion to prevent redirect-induced `401` races.
-- **Financial Integrity:** Integer-paise arithmetic, `MAX_MONETARY_AMOUNT_INR = 1_000_000_000`, ACID transactions required in production, shop-scoped `Idempotency-Key` replay checks, and append-only `PaymentReversal` / `DebtDisputeEvent` collections.
-- **Input Hardening:** Explicit controller field allowlists, `typeof` checks before Mongoose casting, `100kb` JSON body limit, and rejection of `__proto__`, `constructor`, `prototype`, `$`-prefixed operators, and nesting depth `> 10`.
-- **Operational Logging:** Unhandled errors log only error name/message and return generic `500` JSON with no stack traces or credentials.
+### Prerequisites
+- **Backend tests (`npm test -- --test-concurrency=1`):** Require Docker MongoDB replica set `rs0` running on `127.0.0.1:27017` (`docker compose up -d`). The `repaymentAdvisoryE2E.test.js` suite also requires Python 3.12 with `ml/requirements.txt` installed to spawn FastAPI.
+- **Frontend tests & build:** Require only Node.js and `frontend/node_modules`.
+- **ML tests:** Require Python 3.12 with `ml/requirements.txt` installed (no MongoDB or Docker needed).
 
----
+### Commands
 
-## 7. Testing & Verification Commands
-
-```powershell
+```bash
 # Backend (run sequentially so FastAPI cold-start in E2E test does not collide)
-Set-Location backend; npm test -- --test-concurrency=1
+cd backend && npm test -- --test-concurrency=1
 
 # Frontend unit tests & production build
-Set-Location frontend; npm test; npm run build
+cd frontend && npm test && npm run build
 
-# ML Python tests
-Set-Location ml; pytest -q
+# ML Python tests (inside activated ml/.venv)
+cd ml && pytest -q
 ```
 
-**Latest verified totals (Phase 6H.7):**
-- Backend: `203/203` passed across `31` suites (`fail: 0`, `cancelled: 0`, `skipped: 0`)
-- Frontend: `4/4` unit tests passed; production build succeeded (`49` modules)
-- ML: `177` passed (`2` Starlette/FastAPI deprecation warnings)
+**Latest verified totals (zero application code changes since last full run):**
+- Backend: **`207/207`** passed across **`32`** suites (`fail: 0`, `cancelled: 0`, `skipped: 0`)
+- Frontend: **`4/4`** unit tests passed; production build succeeded (`49` modules)
+- ML: **`177`** passed (`2` Starlette/FastAPI deprecation warnings)
 - Dependency audit (`npm audit`): `0` vulnerabilities in both `backend/` and `frontend/`
 
 ---
 
-## 8. Deployment Preparation
+## Deployment Preparation & Known Limitations
 
-A single-host production-style Compose template is provided in [`docker-compose.prod.yml`](docker-compose.prod.yml) using non-root containers (`backend/Dockerfile` and `ml/Dockerfile`). Neither MongoDB (`27017`) nor FastAPI (`8000`) is published outside the internal Docker bridge network; `backend` binds to `127.0.0.1:5000` for placement behind a TLS reverse proxy.
+[`docker-compose.prod.yml`](docker-compose.prod.yml) provides a single-host production-style Compose template with non-root containers (`backend/Dockerfile`, `ml/Dockerfile`) and two isolated networks:
+- `db_net`: `mongodb`, `backend`, `reminder-worker` (`mongodb` publishes zero host ports)
+- `ml_net` (`internal: true`): `ml`, `backend` (`ml` publishes zero host ports and has no access to MongoDB or outbound internet)
+- `backend` binds to `127.0.0.1:5000` for placement behind a TLS reverse proxy and sets `REMINDER_WORKER_ENABLED: "false"`. A single `reminder-worker` container runs `node src/worker.js` with `REMINDER_WORKER_ENABLED: "true"`.
 
-> **Do not treat `docker-compose.prod.yml` as high-availability production infrastructure.** A single-node MongoDB replica set provides transactions, not failover or durability against host loss.
+> **Do not treat `docker-compose.prod.yml` as high-availability production infrastructure.** A single-node MongoDB replica set enables transactions but provides no failover or protection against host loss.
 
-### Known Limitations & Production Blockers
-- **Single-node MongoDB:** Replace with a managed 3-node replica set (e.g., MongoDB Atlas) with automated backups before storing real financial records.
-- **In-memory rate limiting:** `backend/src/middleware/rateLimiter.js` uses process-local `Map` buckets; use a shared store (e.g., Redis) before running multiple backend instances.
-- **Real SMS provider not integrated:** `SMS_PROVIDER=dev_console` is blocked in production (`503`). A production SMS gateway is required for live customer OTP confirmations and SMS reminders.
-- **In-process reminder scheduler:** In production, `shouldStartReminderWorker()` keeps the scheduler **disabled by default** on web replicas; run exactly one dedicated worker (`node src/worker.js` with `REMINDER_WORKER_ENABLED=true`, as configured in `docker-compose.prod.yml`).
-- **Same-site vs cross-site cookies:** Deploy frontend and API on the same site/domain (`COOKIE_SAME_SITE=lax`) whenever possible. Cross-site (`SameSite=None; Secure`) cookies are subject to third-party cookie blocking in some browsers.
-- **Synthetic ML model only:** Do not treat `/repayment-advisory` scores as real-world credit risk predictions. The FastAPI serving API loads `ml/artifacts/logistic_regression_synthetic_phase6b.joblib` (verified via `ML_EXPECTED_ARTIFACT_SHA256`); `ml/artifacts/random_forest_synthetic_phase6b.joblib` is a local offline comparison artifact excluded from Git.
-- **Health vs Readiness endpoints:** `GET /api/health` is a liveness check (returns `200`). `GET /api/ready` is a readiness check (pings MongoDB, requires replica-set transactions when `REQUIRE_DB_TRANSACTIONS` is enabled, and returns `503` when unready without exposing credentials or internal details). `backend/Dockerfile` checks `/api/ready`.
+### Known Blockers Before Handling Real Financial Data
+- **Single-node MongoDB:** Replace with a managed 3-node replica set with automated backups and monitoring.
+- **In-memory rate limiting:** `backend/src/middleware/rateLimiter.js` uses process-local `Map` buckets; adopt a shared store (e.g., Redis) before running multiple backend instances.
+- **Production SMS gateway:** `SMS_PROVIDER=dev_console` is blocked in production (`503`). A live SMS provider is required for customer OTP confirmations and SMS reminders.
+- **Reverse proxy & OAuth setup:** Terminate TLS in front of `127.0.0.1:5000`, set `TRUST_PROXY` to the exact hop count, configure `EMAIL_PROVIDER` (`resend` or `gmail_smtp`), and authorize the production origin in Google Cloud Console.
+- **Synthetic ML model only:** Serving artifact is `ml/artifacts/logistic_regression_synthetic_phase6b.joblib` (verified via `ML_EXPECTED_ARTIFACT_SHA256`). `ml/artifacts/random_forest_synthetic_phase6b.joblib` is an offline comparison artifact excluded from Git.
+- **Health vs Readiness probes:** `GET /api/health` is a liveness check (`200`). `GET /api/ready` pings MongoDB, verifies transaction support when required, and returns `503` when unready (`backend/Dockerfile` checks `/api/ready`).
