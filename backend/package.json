@@ -1,0 +1,23 @@
+{
+  "name": "smart-khata-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Smart Khata - Digital Credit Management System",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "nodemailer": "^10.6.8"
+  }
+}

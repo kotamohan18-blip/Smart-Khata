@@ -1,0 +1,4 @@
+debt_id,shop_ref,customer_ref,created_at,due_date,prediction_cutoff_at,debt_amount,repayment_term_days,payment_count_at_cutoff,amount_paid_at_cutoff,outstanding_balance_at_cutoff,repayment_ratio_at_cutoff,days_until_due,previous_settled_debt_count,previous_late_repayment_rate,previous_on_time_repayment_rate,late_repayment
+ART-DEBT-001,ART-SHOP-01,ART-CUST-01,2026-01-01T10:00:00Z,2026-01-11T00:00:00Z,2026-01-05T00:00:00Z,1000.00,9.5729,1,400.00,600.00,0.4,6.0,0,,,0
+ART-DEBT-002,ART-SHOP-01,ART-CUST-01,2026-01-15T10:00:00Z,2026-01-25T00:00:00Z,2026-01-20T00:00:00Z,2000.00,9.5625,1,500.00,1500.00,0.25,5.0,1,0.0,1.0,1
+ART-DEBT-003,ART-SHOP-01,ART-CUST-01,2026-02-01T09:00:00Z,2026-02-11T00:00:00Z,2026-02-05T00:00:00Z,1500.00,9.6181,1,300.00,1200.00,0.2,6.0,2,0.5,0.5,1

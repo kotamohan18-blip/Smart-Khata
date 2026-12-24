@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Environment variables (keep .env.example files trackable)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Keys, certificates & credential files
+*.pem
+*.key
+*.p12
+*.pfx
+service-account*.json
+*credentials*.json
+
+# Local databases & runtime data
+*.db
+*.sqlite
+*.sqlite3
+mongodb_data/
+data/db/
+
+# Non-served offline ML comparison artifact (FastAPI serves logistic_regression only)
+ml/artifacts/random_forest_synthetic_phase6b.joblib
+
+# Production builds & caches
+dist/
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Logs
+npm-debug.log*
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,33 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: smart-khata-mongodb
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-smart_khata}
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: >
+        mongosh --quiet --eval '
+          try {
+            var s = rs.status();
+            if (s.ok === 1 && s.myState === 1) { quit(0); }
+          } catch (e) {}
+          try {
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] });
+          } catch (e2) {}
+          var s2 = rs.status();
+          quit(s2.ok === 1 && s2.myState === 1 ? 0 : 1);
+        '
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  mongodb_data:
+    driver: local

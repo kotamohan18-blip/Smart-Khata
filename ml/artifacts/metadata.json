@@ -1,0 +1,26 @@
+{
+  "synthetic_experiment_only": true,
+  "phase": "6B.6",
+  "seed": 42,
+  "feature_columns": [
+    "debt_amount",
+    "repayment_term_days",
+    "payment_count_at_cutoff",
+    "amount_paid_at_cutoff",
+    "outstanding_balance_at_cutoff",
+    "repayment_ratio_at_cutoff",
+    "days_until_due",
+    "previous_settled_debt_count",
+    "previous_late_repayment_rate",
+    "previous_on_time_repayment_rate"
+  ],
+  "feature_availability_rule": "created_at <= prediction_cutoff_at",
+  "label_maturity_purged": true,
+  "selected_model": "logistic_regression",
+  "selected_threshold_validation": 0.4,
+  "artifacts": {
+    "logistic_regression": "logistic_regression_synthetic_phase6b.joblib",
+    "random_forest": "random_forest_synthetic_phase6b.joblib"
+  },
+  "warning": "DO NOT deploy these synthetic artifacts to production or claim real-world Smart Khata prediction accuracy."
+}

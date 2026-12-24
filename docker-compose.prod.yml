@@ -1,0 +1,105 @@
+# Production-style single-host Compose template for Smart Khata.
+# NOTE: A single-node MongoDB replica set (`rs0`) enables ACID transactions
+# but does NOT provide production high availability. Use managed MongoDB Atlas
+# (3-node replica set) or a multi-node replica set for real customer data.
+#
+# Usage (after creating backend/.env and ml/.env with strong production secrets):
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Put a TLS reverse proxy (Nginx / Caddy / Cloudflare) in front of 127.0.0.1:5000.
+# MongoDB (27017) and FastAPI ML (8000) are NEVER published to the host/public network.
+
+services:
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-smart_khata}
+    volumes:
+      - mongodb_prod_data:/data/db
+    networks:
+      - db_net
+    healthcheck:
+      test: >
+        mongosh --quiet --eval '
+          try {
+            var s = rs.status();
+            if (s.ok === 1 && s.myState === 1) { quit(0); }
+          } catch (e) {}
+          try {
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "mongodb:27017" }] });
+          } catch (e2) {}
+          var s2 = rs.status();
+          quit(s2.ok === 1 && s2.myState === 1 ? 0 : 1);
+        '
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  ml:
+    build:
+      context: ./ml
+    restart: unless-stopped
+    env_file:
+      - ./ml/.env
+    networks:
+      - ml_net
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 5000
+      MONGO_URI: mongodb://mongodb:27017/smart_khata?replicaSet=rs0
+      ML_SERVICE_URL: http://ml:8000
+      REQUIRE_DB_TRANSACTIONS: "true"
+      REMINDER_WORKER_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ml:
+        condition: service_healthy
+    networks:
+      - db_net
+      - ml_net
+
+  # Single dedicated reminder scheduler/worker (never scaled across web replicas).
+  reminder-worker:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    command: ["node", "src/worker.js"]
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongodb:27017/smart_khata?replicaSet=rs0
+      REQUIRE_DB_TRANSACTIONS: "true"
+      REMINDER_WORKER_ENABLED: "true"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    networks:
+      - db_net
+
+networks:
+  db_net:
+    driver: bridge
+  ml_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  mongodb_prod_data:
+    driver: local

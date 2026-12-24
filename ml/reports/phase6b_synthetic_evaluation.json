@@ -1,0 +1,987 @@
+{
+  "synthetic_experiment_only": true,
+  "phase": "6B.6",
+  "disclaimer": "Synthetic offline experimentation only. Metrics do NOT represent real-world Smart Khata repayment prediction performance.",
+  "dataset": {
+    "synthetic": true,
+    "seed": 42,
+    "as_of_date": "2026-08-31T23:59:59Z",
+    "grace_days": 0,
+    "timezone_name": "Asia/Kolkata",
+    "files": {
+      "debts_csv": "C:\\Users\\hp\\Documents\\smart khatha\\ml\\data\\synthetic\\synthetic_debts.csv",
+      "payments_csv": "C:\\Users\\hp\\Documents\\smart khatha\\ml\\data\\synthetic\\synthetic_payments.csv",
+      "training_csv": "C:\\Users\\hp\\Documents\\smart khatha\\ml\\data\\synthetic\\synthetic_training_dataset.csv"
+    },
+    "total_debts_generated": 1816,
+    "total_payments_generated": 2595,
+    "labeled_rows": 1673,
+    "excluded_rows": 143,
+    "exclusion_counts": {
+      "pending_confirmation": 53,
+      "disputed": 46,
+      "cancelled": 44
+    },
+    "class_counts": {
+      "0": 1084,
+      "1": 589
+    },
+    "positive_rate_late": 0.3521,
+    "distinct_shops": 20,
+    "distinct_customers": 180
+  },
+  "split": {
+    "strategy": "chronological_by_prediction_cutoff_at_with_label_maturity_purge",
+    "total_rows_before_purge": 1673,
+    "total_rows": 1549,
+    "target_fractions": {
+      "train": 0.6,
+      "validation": 0.2,
+      "test": 0.2
+    },
+    "raw_splits": {
+      "train": {
+        "count": 1004,
+        "class_0_on_time": 650,
+        "class_1_late": 354,
+        "late_rate": 0.3526,
+        "min_cutoff_at": "2025-01-05T00:06:56.107184+00:00",
+        "max_cutoff_at": "2025-08-13T00:24:47.851463+00:00",
+        "max_outcome_known_at": "2025-10-04T23:06:03.765207+00:00",
+        "distinct_customers": 180,
+        "distinct_shops": 20
+      },
+      "validation": {
+        "count": 334,
+        "class_0_on_time": 216,
+        "class_1_late": 118,
+        "late_rate": 0.3533,
+        "min_cutoff_at": "2025-08-13T10:50:12.404930+00:00",
+        "max_cutoff_at": "2025-11-02T13:52:55.747009+00:00",
+        "max_outcome_known_at": "2025-12-12T16:58:05.997504+00:00",
+        "distinct_customers": 158,
+        "distinct_shops": 20
+      },
+      "test": {
+        "count": 335,
+        "class_0_on_time": 218,
+        "class_1_late": 117,
+        "late_rate": 0.3493,
+        "min_cutoff_at": "2025-11-03T03:15:44.359406+00:00",
+        "max_cutoff_at": "2026-06-30T04:55:49.011627+00:00",
+        "max_outcome_known_at": "2026-07-17T05:27:08.528893+00:00",
+        "distinct_customers": 109,
+        "distinct_shops": 20
+      }
+    },
+    "purged_counts": {
+      "train_purged": 70,
+      "validation_purged": 54,
+      "test_purged": 0,
+      "total_purged": 124
+    },
+    "splits": {
+      "train": {
+        "count": 934,
+        "class_0_on_time": 633,
+        "class_1_late": 301,
+        "late_rate": 0.3223,
+        "min_cutoff_at": "2025-01-05T00:06:56.107184+00:00",
+        "max_cutoff_at": "2025-08-10T11:17:12.895299+00:00",
+        "max_outcome_known_at": "2025-08-13T10:14:22.396231+00:00",
+        "distinct_customers": 180,
+        "distinct_shops": 20
+      },
+      "validation": {
+        "count": 280,
+        "class_0_on_time": 197,
+        "class_1_late": 83,
+        "late_rate": 0.2964,
+        "min_cutoff_at": "2025-08-13T10:50:12.404930+00:00",
+        "max_cutoff_at": "2025-10-31T17:47:37.641582+00:00",
+        "max_outcome_known_at": "2025-11-03T03:04:51.321578+00:00",
+        "distinct_customers": 157,
+        "distinct_shops": 20
+      },
+      "test": {
+        "count": 335,
+        "class_0_on_time": 218,
+        "class_1_late": 117,
+        "late_rate": 0.3493,
+        "min_cutoff_at": "2025-11-03T03:15:44.359406+00:00",
+        "max_cutoff_at": "2026-06-30T04:55:49.011627+00:00",
+        "max_outcome_known_at": "2026-07-17T05:27:08.528893+00:00",
+        "distinct_customers": 109,
+        "distinct_shops": 20
+      }
+    },
+    "integrity_checks": {
+      "disjoint_debt_ids": true,
+      "train_max_le_val_min_cutoff": true,
+      "val_max_le_test_min_cutoff": true,
+      "all_splits_have_both_classes": true,
+      "train_labels_mature_by_val_start": true,
+      "val_labels_mature_by_test_start": true,
+      "test_labels_mature_by_as_of": true
+    },
+    "customer_overlap_note": {
+      "train_and_val_shared_customers": 157,
+      "train_and_test_shared_customers": 109,
+      "unseen_customers_in_test": 0,
+      "interpretation": "Longitudinal retail-credit customers naturally recur across time periods; this measures future-debt prediction for mostly existing customers."
+    }
+  },
+  "evaluations": {
+    "baseline_dummy_prior": {
+      "train_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 934,
+        "actual_positive_rate": 0.3223,
+        "predicted_positive_rate": 0.0,
+        "accuracy": 0.6777,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 0.3223,
+        "confusion_matrix": {
+          "tn": 633,
+          "fp": 0,
+          "fn": 301,
+          "tp": 0,
+          "matrix": [
+            [
+              633,
+              0
+            ],
+            [
+              301,
+              0
+            ]
+          ]
+        }
+      },
+      "validation_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 280,
+        "actual_positive_rate": 0.2964,
+        "predicted_positive_rate": 0.0,
+        "accuracy": 0.7036,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 0.2964,
+        "confusion_matrix": {
+          "tn": 197,
+          "fp": 0,
+          "fn": 83,
+          "tp": 0,
+          "matrix": [
+            [
+              197,
+              0
+            ],
+            [
+              83,
+              0
+            ]
+          ]
+        }
+      },
+      "test_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 335,
+        "actual_positive_rate": 0.3493,
+        "predicted_positive_rate": 0.0,
+        "accuracy": 0.6507,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 0.3493,
+        "confusion_matrix": {
+          "tn": 218,
+          "fp": 0,
+          "fn": 117,
+          "tp": 0,
+          "matrix": [
+            [
+              218,
+              0
+            ],
+            [
+              117,
+              0
+            ]
+          ]
+        }
+      },
+      "overfitting_check": {
+        "train_minus_val_roc_auc": 0.0,
+        "train_minus_val_pr_auc": 0.0259,
+        "train_minus_val_f1": 0.0,
+        "overfitting_warning": false
+      }
+    },
+    "logistic_regression": {
+      "train_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 934,
+        "actual_positive_rate": 0.3223,
+        "predicted_positive_rate": 0.4315,
+        "accuracy": 0.7024,
+        "precision": 0.5285,
+        "recall": 0.7076,
+        "f1": 0.6051,
+        "roc_auc": 0.7656,
+        "pr_auc": 0.5892,
+        "confusion_matrix": {
+          "tn": 443,
+          "fp": 190,
+          "fn": 88,
+          "tp": 213,
+          "matrix": [
+            [
+              443,
+              190
+            ],
+            [
+              88,
+              213
+            ]
+          ]
+        }
+      },
+      "validation_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 280,
+        "actual_positive_rate": 0.2964,
+        "predicted_positive_rate": 0.2714,
+        "accuracy": 0.7393,
+        "precision": 0.5658,
+        "recall": 0.5181,
+        "f1": 0.5409,
+        "roc_auc": 0.7877,
+        "pr_auc": 0.5989,
+        "confusion_matrix": {
+          "tn": 164,
+          "fp": 33,
+          "fn": 40,
+          "tp": 43,
+          "matrix": [
+            [
+              164,
+              33
+            ],
+            [
+              40,
+              43
+            ]
+          ]
+        }
+      },
+      "test_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 335,
+        "actual_positive_rate": 0.3493,
+        "predicted_positive_rate": 0.2,
+        "accuracy": 0.7552,
+        "precision": 0.7612,
+        "recall": 0.4359,
+        "f1": 0.5543,
+        "roc_auc": 0.8178,
+        "pr_auc": 0.656,
+        "confusion_matrix": {
+          "tn": 202,
+          "fp": 16,
+          "fn": 66,
+          "tp": 51,
+          "matrix": [
+            [
+              202,
+              16
+            ],
+            [
+              66,
+              51
+            ]
+          ]
+        }
+      },
+      "overfitting_check": {
+        "train_minus_val_roc_auc": -0.0221,
+        "train_minus_val_pr_auc": -0.0097,
+        "train_minus_val_f1": 0.0642,
+        "overfitting_warning": false
+      },
+      "validation_threshold_sweep": [
+        {
+          "threshold": 0.3,
+          "precision": 0.44,
+          "recall": 0.7952,
+          "f1": 0.5665,
+          "fp": 84,
+          "fn": 17,
+          "predicted_positive_rate": 0.5357
+        },
+        {
+          "threshold": 0.35,
+          "precision": 0.5,
+          "recall": 0.759,
+          "f1": 0.6029,
+          "fp": 63,
+          "fn": 20,
+          "predicted_positive_rate": 0.45
+        },
+        {
+          "threshold": 0.4,
+          "precision": 0.5398,
+          "recall": 0.7349,
+          "f1": 0.6224,
+          "fp": 52,
+          "fn": 22,
+          "predicted_positive_rate": 0.4036
+        },
+        {
+          "threshold": 0.45,
+          "precision": 0.5806,
+          "recall": 0.6506,
+          "f1": 0.6136,
+          "fp": 39,
+          "fn": 29,
+          "predicted_positive_rate": 0.3321
+        },
+        {
+          "threshold": 0.5,
+          "precision": 0.5658,
+          "recall": 0.5181,
+          "f1": 0.5409,
+          "fp": 33,
+          "fn": 40,
+          "predicted_positive_rate": 0.2714
+        },
+        {
+          "threshold": 0.55,
+          "precision": 0.597,
+          "recall": 0.4819,
+          "f1": 0.5333,
+          "fp": 27,
+          "fn": 43,
+          "predicted_positive_rate": 0.2393
+        },
+        {
+          "threshold": 0.6,
+          "precision": 0.6607,
+          "recall": 0.4458,
+          "f1": 0.5324,
+          "fp": 19,
+          "fn": 46,
+          "predicted_positive_rate": 0.2
+        },
+        {
+          "threshold": 0.65,
+          "precision": 0.6939,
+          "recall": 0.4096,
+          "f1": 0.5152,
+          "fp": 15,
+          "fn": 49,
+          "predicted_positive_rate": 0.175
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.7561,
+          "recall": 0.3735,
+          "f1": 0.5,
+          "fp": 10,
+          "fn": 52,
+          "predicted_positive_rate": 0.1464
+        }
+      ],
+      "validation_selected_threshold": 0.4,
+      "validation_at_selected_threshold": {
+        "threshold": 0.4,
+        "sample_count": 280,
+        "actual_positive_rate": 0.2964,
+        "predicted_positive_rate": 0.4036,
+        "accuracy": 0.7357,
+        "precision": 0.5398,
+        "recall": 0.7349,
+        "f1": 0.6224,
+        "roc_auc": 0.7877,
+        "pr_auc": 0.5989,
+        "confusion_matrix": {
+          "tn": 145,
+          "fp": 52,
+          "fn": 22,
+          "tp": 61,
+          "matrix": [
+            [
+              145,
+              52
+            ],
+            [
+              22,
+              61
+            ]
+          ]
+        }
+      },
+      "test_at_selected_threshold": {
+        "threshold": 0.4,
+        "sample_count": 335,
+        "actual_positive_rate": 0.3493,
+        "predicted_positive_rate": 0.3134,
+        "accuracy": 0.7791,
+        "precision": 0.7048,
+        "recall": 0.6325,
+        "f1": 0.6667,
+        "roc_auc": 0.8178,
+        "pr_auc": 0.656,
+        "confusion_matrix": {
+          "tn": 187,
+          "fp": 31,
+          "fn": 43,
+          "tp": 74,
+          "matrix": [
+            [
+              187,
+              31
+            ],
+            [
+              43,
+              74
+            ]
+          ]
+        }
+      }
+    },
+    "random_forest": {
+      "train_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 934,
+        "actual_positive_rate": 0.3223,
+        "predicted_positive_rate": 0.4936,
+        "accuracy": 0.7152,
+        "precision": 0.538,
+        "recall": 0.8239,
+        "f1": 0.6509,
+        "roc_auc": 0.8248,
+        "pr_auc": 0.6934,
+        "confusion_matrix": {
+          "tn": 420,
+          "fp": 213,
+          "fn": 53,
+          "tp": 248,
+          "matrix": [
+            [
+              420,
+              213
+            ],
+            [
+              53,
+              248
+            ]
+          ]
+        }
+      },
+      "validation_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 280,
+        "actual_positive_rate": 0.2964,
+        "predicted_positive_rate": 0.3571,
+        "accuracy": 0.6821,
+        "precision": 0.47,
+        "recall": 0.5663,
+        "f1": 0.5137,
+        "roc_auc": 0.7415,
+        "pr_auc": 0.5634,
+        "confusion_matrix": {
+          "tn": 144,
+          "fp": 53,
+          "fn": 36,
+          "tp": 47,
+          "matrix": [
+            [
+              144,
+              53
+            ],
+            [
+              36,
+              47
+            ]
+          ]
+        }
+      },
+      "test_at_0_50": {
+        "threshold": 0.5,
+        "sample_count": 335,
+        "actual_positive_rate": 0.3493,
+        "predicted_positive_rate": 0.3851,
+        "accuracy": 0.7313,
+        "precision": 0.6047,
+        "recall": 0.6667,
+        "f1": 0.6341,
+        "roc_auc": 0.803,
+        "pr_auc": 0.6528,
+        "confusion_matrix": {
+          "tn": 167,
+          "fp": 51,
+          "fn": 39,
+          "tp": 78,
+          "matrix": [
+            [
+              167,
+              51
+            ],
+            [
+              39,
+              78
+            ]
+          ]
+        }
+      },
+      "overfitting_check": {
+        "train_minus_val_roc_auc": 0.0833,
+        "train_minus_val_pr_auc": 0.13,
+        "train_minus_val_f1": 0.1372,
+        "overfitting_warning": true
+      },
+      "validation_threshold_sweep": [
+        {
+          "threshold": 0.3,
+          "precision": 0.375,
+          "recall": 0.9036,
+          "f1": 0.53,
+          "fp": 125,
+          "fn": 8,
+          "predicted_positive_rate": 0.7143
+        },
+        {
+          "threshold": 0.35,
+          "precision": 0.385,
+          "recall": 0.8675,
+          "f1": 0.5333,
+          "fp": 115,
+          "fn": 11,
+          "predicted_positive_rate": 0.6679
+        },
+        {
+          "threshold": 0.4,
+          "precision": 0.4121,
+          "recall": 0.8193,
+          "f1": 0.5484,
+          "fp": 97,
+          "fn": 15,
+          "predicted_positive_rate": 0.5893
+        },
+        {
+          "threshold": 0.45,
+          "precision": 0.4429,
+          "recall": 0.747,
+          "f1": 0.5561,
+          "fp": 78,
+          "fn": 21,
+          "predicted_positive_rate": 0.5
+        },
+        {
+          "threshold": 0.5,
+          "precision": 0.47,
+          "recall": 0.5663,
+          "f1": 0.5137,
+          "fp": 53,
+          "fn": 36,
+          "predicted_positive_rate": 0.3571
+        },
+        {
+          "threshold": 0.55,
+          "precision": 0.527,
+          "recall": 0.4699,
+          "f1": 0.4968,
+          "fp": 35,
+          "fn": 44,
+          "predicted_positive_rate": 0.2643
+        },
+        {
+          "threshold": 0.6,
+          "precision": 0.5968,
+          "recall": 0.4458,
+          "f1": 0.5103,
+          "fp": 25,
+          "fn": 46,
+          "predicted_positive_rate": 0.2214
+        },
+        {
+          "threshold": 0.65,
+          "precision": 0.7317,
+          "recall": 0.3614,
+          "f1": 0.4839,
+          "fp": 11,
+          "fn": 53,
+          "predicted_positive_rate": 0.1464
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.7,
+          "recall": 0.1687,
+          "f1": 0.2718,
+          "fp": 6,
+          "fn": 69,
+          "predicted_positive_rate": 0.0714
+        }
+      ],
+      "validation_selected_threshold": 0.45,
+      "validation_at_selected_threshold": {
+        "threshold": 0.45,
+        "sample_count": 280,
+        "actual_positive_rate": 0.2964,
+        "predicted_positive_rate": 0.5,
+        "accuracy": 0.6464,
+        "precision": 0.4429,
+        "recall": 0.747,
+        "f1": 0.5561,
+        "roc_auc": 0.7415,
+        "pr_auc": 0.5634,
+        "confusion_matrix": {
+          "tn": 119,
+          "fp": 78,
+          "fn": 21,
+          "tp": 62,
+          "matrix": [
+            [
+              119,
+              78
+            ],
+            [
+              21,
+              62
+            ]
+          ]
+        }
+      },
+      "test_at_selected_threshold": {
+        "threshold": 0.45,
+        "sample_count": 335,
+        "actual_positive_rate": 0.3493,
+        "predicted_positive_rate": 0.5164,
+        "accuracy": 0.6955,
+        "precision": 0.5434,
+        "recall": 0.8034,
+        "f1": 0.6483,
+        "roc_auc": 0.803,
+        "pr_auc": 0.6528,
+        "confusion_matrix": {
+          "tn": 139,
+          "fp": 79,
+          "fn": 23,
+          "tp": 94,
+          "matrix": [
+            [
+              139,
+              79
+            ],
+            [
+              23,
+              94
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "selection": {
+    "selected_model": "logistic_regression",
+    "justification": "Selected 'logistic_regression' on synthetic held-out validation metrics: PR-AUC=0.5989 vs 0.5634, ROC-AUC=0.7877 vs 0.7415, F1@0.50=0.5409 vs 0.5137, train-val ROC-AUC gap=-0.0221 vs 0.0833. Selection does NOT rely on accuracy alone and reflects synthetic data only."
+  },
+  "explainability": {
+    "disclaimer": "Feature importance and synthetic correlations do NOT establish causation or real-world Smart Khata repayment drivers.",
+    "logistic_regression_coefficients": [
+      {
+        "feature": "repayment_ratio_at_cutoff",
+        "standardized_coef": -0.5802,
+        "abs_coef": 0.5802,
+        "direction": "decreases_late_risk",
+        "description": "Fraction of debt_amount already paid by the prediction cutoff (0 to 1)."
+      },
+      {
+        "feature": "previous_late_repayment_rate",
+        "standardized_coef": 0.3581,
+        "abs_coef": 0.3581,
+        "direction": "increases_late_risk",
+        "description": "Share of prior settled debts paid late (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_on_time_repayment_rate",
+        "standardized_coef": -0.3581,
+        "abs_coef": 0.3581,
+        "direction": "decreases_late_risk",
+        "description": "Share of prior settled debts paid on time (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_settled_debt_count",
+        "standardized_coef": -0.3478,
+        "abs_coef": 0.3478,
+        "direction": "decreases_late_risk",
+        "description": "Prior settled debts for the same customer inside the same shop before cutoff."
+      },
+      {
+        "feature": "repayment_term_days",
+        "standardized_coef": -0.2853,
+        "abs_coef": 0.2853,
+        "direction": "decreases_late_risk",
+        "description": "Days from confirmation (or creation if unconfirmed at cutoff) until the due date."
+      },
+      {
+        "feature": "days_until_due",
+        "standardized_coef": 0.2184,
+        "abs_coef": 0.2184,
+        "direction": "increases_late_risk",
+        "description": "Days remaining from prediction cutoff until due date (negative if already overdue)."
+      },
+      {
+        "feature": "outstanding_balance_at_cutoff",
+        "standardized_coef": 0.1725,
+        "abs_coef": 0.1725,
+        "direction": "increases_late_risk",
+        "description": "Remaining INR still owed at the prediction cutoff."
+      },
+      {
+        "feature": "debt_amount",
+        "standardized_coef": 0.1722,
+        "abs_coef": 0.1722,
+        "direction": "increases_late_risk",
+        "description": "Total INR value of the confirmed credit transaction."
+      },
+      {
+        "feature": "payment_count_at_cutoff",
+        "standardized_coef": -0.0848,
+        "abs_coef": 0.0848,
+        "direction": "decreases_late_risk",
+        "description": "Number of completed payments recorded on or before the prediction cutoff."
+      },
+      {
+        "feature": "is_missing__previous_late_repayment_rate",
+        "standardized_coef": 0.0784,
+        "abs_coef": 0.0784,
+        "direction": "increases_late_risk",
+        "description": "Binary indicator: 1 when the customer had no prior settled debts at cutoff (cold start)."
+      },
+      {
+        "feature": "is_missing__previous_on_time_repayment_rate",
+        "standardized_coef": 0.0784,
+        "abs_coef": 0.0784,
+        "direction": "increases_late_risk",
+        "description": "Binary indicator: 1 when the customer had no prior settled debts at cutoff (cold start)."
+      },
+      {
+        "feature": "amount_paid_at_cutoff",
+        "standardized_coef": 0.0498,
+        "abs_coef": 0.0498,
+        "direction": "increases_late_risk",
+        "description": "Cumulative INR paid via completed payments on or before the cutoff."
+      }
+    ],
+    "random_forest_impurity_importance": [
+      {
+        "feature": "repayment_ratio_at_cutoff",
+        "importance": 0.1745,
+        "description": "Fraction of debt_amount already paid by the prediction cutoff (0 to 1)."
+      },
+      {
+        "feature": "previous_on_time_repayment_rate",
+        "importance": 0.1269,
+        "description": "Share of prior settled debts paid on time (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_late_repayment_rate",
+        "importance": 0.123,
+        "description": "Share of prior settled debts paid late (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "outstanding_balance_at_cutoff",
+        "importance": 0.1147,
+        "description": "Remaining INR still owed at the prediction cutoff."
+      },
+      {
+        "feature": "debt_amount",
+        "importance": 0.1046,
+        "description": "Total INR value of the confirmed credit transaction."
+      },
+      {
+        "feature": "amount_paid_at_cutoff",
+        "importance": 0.0976,
+        "description": "Cumulative INR paid via completed payments on or before the cutoff."
+      },
+      {
+        "feature": "payment_count_at_cutoff",
+        "importance": 0.0762,
+        "description": "Number of completed payments recorded on or before the prediction cutoff."
+      },
+      {
+        "feature": "previous_settled_debt_count",
+        "importance": 0.0662,
+        "description": "Prior settled debts for the same customer inside the same shop before cutoff."
+      },
+      {
+        "feature": "days_until_due",
+        "importance": 0.0435,
+        "description": "Days remaining from prediction cutoff until due date (negative if already overdue)."
+      },
+      {
+        "feature": "repayment_term_days",
+        "importance": 0.0423,
+        "description": "Days from confirmation (or creation if unconfirmed at cutoff) until the due date."
+      },
+      {
+        "feature": "is_missing__previous_on_time_repayment_rate",
+        "importance": 0.017,
+        "description": "Binary indicator: 1 when the customer had no prior settled debts at cutoff (cold start)."
+      },
+      {
+        "feature": "is_missing__previous_late_repayment_rate",
+        "importance": 0.0134,
+        "description": "Binary indicator: 1 when the customer had no prior settled debts at cutoff (cold start)."
+      }
+    ],
+    "logistic_regression_permutation_importance_val": [
+      {
+        "feature": "repayment_term_days",
+        "importance_mean": 0.053,
+        "importance_std": 0.0107,
+        "description": "Days from confirmation (or creation if unconfirmed at cutoff) until the due date."
+      },
+      {
+        "feature": "previous_late_repayment_rate",
+        "importance_mean": 0.0523,
+        "importance_std": 0.0176,
+        "description": "Share of prior settled debts paid late (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_on_time_repayment_rate",
+        "importance_mean": 0.0523,
+        "importance_std": 0.0176,
+        "description": "Share of prior settled debts paid on time (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "repayment_ratio_at_cutoff",
+        "importance_mean": 0.0519,
+        "importance_std": 0.0236,
+        "description": "Fraction of debt_amount already paid by the prediction cutoff (0 to 1)."
+      },
+      {
+        "feature": "previous_settled_debt_count",
+        "importance_mean": 0.0197,
+        "importance_std": 0.0176,
+        "description": "Prior settled debts for the same customer inside the same shop before cutoff."
+      },
+      {
+        "feature": "payment_count_at_cutoff",
+        "importance_mean": 0.0016,
+        "importance_std": 0.0058,
+        "description": "Number of completed payments recorded on or before the prediction cutoff."
+      },
+      {
+        "feature": "amount_paid_at_cutoff",
+        "importance_mean": -0.0016,
+        "importance_std": 0.002,
+        "description": "Cumulative INR paid via completed payments on or before the cutoff."
+      },
+      {
+        "feature": "days_until_due",
+        "importance_mean": -0.0346,
+        "importance_std": 0.0131,
+        "description": "Days remaining from prediction cutoff until due date (negative if already overdue)."
+      },
+      {
+        "feature": "debt_amount",
+        "importance_mean": -0.0501,
+        "importance_std": 0.0143,
+        "description": "Total INR value of the confirmed credit transaction."
+      },
+      {
+        "feature": "outstanding_balance_at_cutoff",
+        "importance_mean": -0.0506,
+        "importance_std": 0.0154,
+        "description": "Remaining INR still owed at the prediction cutoff."
+      }
+    ],
+    "random_forest_permutation_importance_val": [
+      {
+        "feature": "previous_late_repayment_rate",
+        "importance_mean": 0.0652,
+        "importance_std": 0.0304,
+        "description": "Share of prior settled debts paid late (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_on_time_repayment_rate",
+        "importance_mean": 0.058,
+        "importance_std": 0.0277,
+        "description": "Share of prior settled debts paid on time (missing/null for cold-start customers)."
+      },
+      {
+        "feature": "previous_settled_debt_count",
+        "importance_mean": 0.0182,
+        "importance_std": 0.0251,
+        "description": "Prior settled debts for the same customer inside the same shop before cutoff."
+      },
+      {
+        "feature": "repayment_ratio_at_cutoff",
+        "importance_mean": 0.0178,
+        "importance_std": 0.018,
+        "description": "Fraction of debt_amount already paid by the prediction cutoff (0 to 1)."
+      },
+      {
+        "feature": "amount_paid_at_cutoff",
+        "importance_mean": -0.001,
+        "importance_std": 0.0125,
+        "description": "Cumulative INR paid via completed payments on or before the cutoff."
+      },
+      {
+        "feature": "debt_amount",
+        "importance_mean": -0.0043,
+        "importance_std": 0.0076,
+        "description": "Total INR value of the confirmed credit transaction."
+      },
+      {
+        "feature": "outstanding_balance_at_cutoff",
+        "importance_mean": -0.0063,
+        "importance_std": 0.0087,
+        "description": "Remaining INR still owed at the prediction cutoff."
+      },
+      {
+        "feature": "payment_count_at_cutoff",
+        "importance_mean": -0.0094,
+        "importance_std": 0.0119,
+        "description": "Number of completed payments recorded on or before the prediction cutoff."
+      },
+      {
+        "feature": "repayment_term_days",
+        "importance_mean": -0.0105,
+        "importance_std": 0.0028,
+        "description": "Days from confirmation (or creation if unconfirmed at cutoff) until the due date."
+      },
+      {
+        "feature": "days_until_due",
+        "importance_mean": -0.0193,
+        "importance_std": 0.0032,
+        "description": "Days remaining from prediction cutoff until due date (negative if already overdue)."
+      }
+    ],
+    "feature_glossary": {
+      "debt_amount": "Total INR value of the confirmed credit transaction.",
+      "repayment_term_days": "Days from confirmation (or creation if unconfirmed at cutoff) until the due date.",
+      "payment_count_at_cutoff": "Number of completed payments recorded on or before the prediction cutoff.",
+      "amount_paid_at_cutoff": "Cumulative INR paid via completed payments on or before the cutoff.",
+      "outstanding_balance_at_cutoff": "Remaining INR still owed at the prediction cutoff.",
+      "repayment_ratio_at_cutoff": "Fraction of debt_amount already paid by the prediction cutoff (0 to 1).",
+      "days_until_due": "Days remaining from prediction cutoff until due date (negative if already overdue).",
+      "previous_settled_debt_count": "Prior settled debts for the same customer inside the same shop before cutoff.",
+      "previous_late_repayment_rate": "Share of prior settled debts paid late (missing/null for cold-start customers).",
+      "previous_on_time_repayment_rate": "Share of prior settled debts paid on time (missing/null for cold-start customers)."
+    }
+  },
+  "artifacts": {
+    "logistic_regression": "C:\\Users\\hp\\Documents\\smart khatha\\ml\\artifacts\\logistic_regression_synthetic_phase6b.joblib",
+    "random_forest": "C:\\Users\\hp\\Documents\\smart khatha\\ml\\artifacts\\random_forest_synthetic_phase6b.joblib"
+  }
+}
