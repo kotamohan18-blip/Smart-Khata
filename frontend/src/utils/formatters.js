@@ -71,6 +71,73 @@ export const getPaymentStatusMeta = (status) =>
     className: 'pill-neutral',
   };
 
+/**
+ * Reversal-aware display metadata for payment history rows across desktop and mobile.
+ * - No reversal: Completed (pill-green), original amount.
+ * - Partial reversal: Partial reversal (pill-amber), effective amount + reversed note.
+ * - Full reversal: Reversed (pill-red), effective amount strictly 0 + reversed note.
+ */
+export const getPaymentDisplayMeta = (payment) => {
+  const originalAmount =
+    typeof payment?.amount === 'number' && Number.isFinite(payment.amount)
+      ? payment.amount
+      : typeof payment?.originalAmount === 'number' &&
+          Number.isFinite(payment.originalAmount)
+        ? payment.originalAmount
+        : 0;
+  const totalReversed =
+    typeof payment?.totalReversed === 'number' &&
+    Number.isFinite(payment.totalReversed) &&
+    payment.totalReversed > 0
+      ? payment.totalReversed
+      : 0;
+  const effectiveAmount =
+    typeof payment?.effectiveAmount === 'number' &&
+    Number.isFinite(payment.effectiveAmount)
+      ? Math.max(0, payment.effectiveAmount)
+      : Math.max(0, originalAmount - totalReversed);
+
+  const isFullyReversed =
+    payment?.isFullyReversed === true ||
+    payment?.status === 'reversed' ||
+    (totalReversed > 0 && effectiveAmount <= 0);
+
+  if (isFullyReversed) {
+    return {
+      state: 'reversed',
+      label: 'Reversed',
+      className: 'pill-red',
+      primaryAmount: 0,
+      reversedAmount: totalReversed > 0 ? totalReversed : originalAmount,
+      originalAmount,
+      showReversedNote: true,
+    };
+  }
+
+  if (totalReversed > 0) {
+    return {
+      state: 'partial_reversal',
+      label: 'Partial reversal',
+      className: 'pill-amber',
+      primaryAmount: effectiveAmount,
+      reversedAmount: totalReversed,
+      originalAmount,
+      showReversedNote: true,
+    };
+  }
+
+  const base = getPaymentStatusMeta(payment?.status || 'completed');
+  return {
+    state: 'completed',
+    label: base.label,
+    className: base.className,
+    primaryAmount: originalAmount,
+    reversedAmount: 0,
+    originalAmount,
+    showReversedNote: false,
+  };
+};
+
 export const createIdempotencyKey = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `pay-${crypto.randomUUID()}`;

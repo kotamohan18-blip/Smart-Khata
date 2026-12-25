@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { BrandLogo } from '../components/BrandLogo.jsx';
 import { BackendStatusBadge } from '../components/BackendStatusBadge.jsx';
 import { GoogleSignInButton } from '../components/GoogleSignInButton.jsx';
+import { resolveSafeRedirectPath } from '../utils/routeParams.js';
 
 export function LoginPage() {
   const { login, loginWithGoogle, sessionError, restoreSession } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = location.state?.from?.pathname || '/dashboard';
+  const redirectTo = resolveSafeRedirectPath(location.state?.from, '/dashboard');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

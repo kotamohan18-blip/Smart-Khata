@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/AppShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { createDebt, fetchCustomers, fetchDebts } from '../services/api.js';
@@ -11,6 +11,12 @@ import {
   getDebtStatusMeta,
   getTodayDateInTimezone,
 } from '../utils/formatters.js';
+import {
+  isCreateActionRequested,
+  parseDebtStatusParam,
+  updateActionSearchParams,
+  updateDebtStatusSearchParams,
+} from '../utils/routeParams.js';
 
 const INITIAL_FORM = {
   customerId: '',
@@ -22,6 +28,7 @@ const INITIAL_FORM = {
 export function DebtsPage() {
   const { shop, logout } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [debts, setDebts] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -29,9 +36,12 @@ export function DebtsPage() {
   const [loadError, setLoadError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const { status: statusFilter, invalidStatus: invalidStatusParam } = useMemo(
+    () => parseDebtStatusParam(searchParams),
+    [searchParams]
+  );
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const showCreateForm = isCreateActionRequested(searchParams);
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -82,6 +92,10 @@ export function DebtsPage() {
   }, [customers]);
 
   const filteredDebts = useMemo(() => {
+    if (invalidStatusParam) {
+      return [];
+    }
+
     const query = searchQuery.trim().toLowerCase();
 
     return debts.filter((debt) => {
@@ -98,7 +112,20 @@ export function DebtsPage() {
         : false;
       return txMatch || nameMatch;
     });
-  }, [debts, statusFilter, searchQuery, customerMap]);
+  }, [debts, statusFilter, invalidStatusParam, searchQuery, customerMap]);
+
+  const setStatusFilter = (nextStatus, { replace = false } = {}) => {
+    setSearchParams(
+      (prev) => updateDebtStatusSearchParams(prev, nextStatus),
+      { replace }
+    );
+  };
+
+  const closeCreateForm = () => {
+    setSearchParams((prev) => updateActionSearchParams(prev, false), {
+      replace: true,
+    });
+  };
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -115,7 +142,11 @@ export function DebtsPage() {
     setSuccessMessage('');
     setFormError('');
     setFormDetails([]);
-    setShowCreateForm((prev) => !prev);
+    if (showCreateForm) {
+      closeCreateForm();
+    } else {
+      setSearchParams((prev) => updateActionSearchParams(prev, true));
+    }
   };
 
   const validateClient = () => {
@@ -170,7 +201,7 @@ export function DebtsPage() {
         dueDate: form.dueDate,
       });
       resetForm();
-      setShowCreateForm(false);
+      closeCreateForm();
       setSuccessMessage(
         `Debt ${created.transactionId} created with status "Pending confirmation".`
       );
@@ -404,7 +435,7 @@ export function DebtsPage() {
                     className="btn btn-outline"
                     onClick={() => {
                       resetForm();
-                      setShowCreateForm(false);
+                      closeCreateForm();
                     }}
                     disabled={submitting}
                   >
@@ -456,17 +487,24 @@ export function DebtsPage() {
           debts.length > 0 &&
           filteredDebts.length === 0 && (
             <div className="empty-state">
-              <p className="empty-title">No matching debts</p>
+              <p className="empty-title">
+                {invalidStatusParam
+                  ? 'Unknown status filter'
+                  : 'No matching debts'}
+              </p>
               <p className="empty-description">
-                Try adjusting your search query or selecting a different status
-                filter.
+                {invalidStatusParam
+                  ? `The status filter "${invalidStatusParam}" is not recognized. Reset filters to view your debts.`
+                  : 'Try adjusting your search query or selecting a different status filter.'}
               </p>
               <button
                 type="button"
                 className="btn btn-outline empty-cta"
                 onClick={() => {
                   setSearchQuery('');
-                  setStatusFilter('all');
+                  setStatusFilter('all', {
+                    replace: Boolean(invalidStatusParam),
+                  });
                 }}
               >
                 Reset filters

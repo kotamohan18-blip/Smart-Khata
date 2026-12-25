@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/AppShell.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   createCustomer,
   fetchCustomerSummaries,
 } from '../services/api.js';
-import { formatCurrency } from '../utils/formatters.js';
+import {
+  DEFAULT_SHOP_TIMEZONE,
+  formatCurrency,
+  formatDate,
+} from '../utils/formatters.js';
+import {
+  isCreateActionRequested,
+  updateActionSearchParams,
+} from '../utils/routeParams.js';
 
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -17,20 +25,11 @@ const INITIAL_FORM = {
   email: '',
 };
 
-const formatDate = (value) => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
-};
-
 export function CustomersPage() {
   const { shop, logout } = useAuth();
+  const shopTimezone = shop?.timezone || DEFAULT_SHOP_TIMEZONE;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,7 +38,7 @@ export function CustomersPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
 
-  const [showAddForm, setShowAddForm] = useState(false);
+  const showAddForm = isCreateActionRequested(searchParams);
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -127,11 +126,21 @@ export function CustomersPage() {
     setFormDetails([]);
   };
 
+  const closeAddForm = () => {
+    setSearchParams((prev) => updateActionSearchParams(prev, false), {
+      replace: true,
+    });
+  };
+
   const toggleAddForm = () => {
     setSuccessMessage('');
     setFormError('');
     setFormDetails([]);
-    setShowAddForm((prev) => !prev);
+    if (showAddForm) {
+      closeAddForm();
+    } else {
+      setSearchParams((prev) => updateActionSearchParams(prev, true));
+    }
   };
 
   const validateClient = () => {
@@ -184,7 +193,7 @@ export function CustomersPage() {
 
       const created = await createCustomer(payload);
       resetFormState();
-      setShowAddForm(false);
+      closeAddForm();
       setSuccessMessage(`Customer "${created.name}" added successfully.`);
       await loadCustomers();
     } catch (error) {
@@ -376,7 +385,7 @@ export function CustomersPage() {
                   className="btn btn-outline"
                   onClick={() => {
                     resetFormState();
-                    setShowAddForm(false);
+                    closeAddForm();
                   }}
                   disabled={submitting}
                 >
@@ -496,7 +505,7 @@ export function CustomersPage() {
                         </span>
                       </td>
                       <td className="cell-muted">
-                        {formatDate(customer.createdAt)}
+                        {formatDate(customer.createdAt, shopTimezone)}
                       </td>
                       <td className="align-right">
                         <Link
@@ -537,7 +546,9 @@ export function CustomersPage() {
                       Outstanding:{' '}
                       {formatCurrency(customer.outstandingBalance ?? 0)}
                     </span>
-                    <span>Added {formatDate(customer.createdAt)}</span>
+                    <span>
+                      Added {formatDate(customer.createdAt, shopTimezone)}
+                    </span>
                   </div>
                 </Link>
               ))}

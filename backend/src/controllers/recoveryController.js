@@ -225,8 +225,9 @@ export const requestRecoveryEmailOtp = async (req, res, next) => {
       status: 'active',
     });
 
+    let delivery;
     try {
-      await sendRecoveryEmailOtp({
+      delivery = await sendRecoveryEmailOtp({
         to: cleanEmail,
         otp,
         expiresInMinutes: OTP_TTL_MINUTES,
@@ -255,6 +256,10 @@ export const requestRecoveryEmailOtp = async (req, res, next) => {
       recoveryEmailVerified: false,
       expiresInSeconds: OTP_TTL_MINUTES * 60,
       cooldownSeconds: getCooldownSeconds(),
+      ...(process.env.NODE_ENV !== 'production' &&
+      delivery?.provider === 'dev_console'
+        ? { deliveryProvider: 'dev_console' }
+        : {}),
       user: formatUser(updatedUser),
     });
   } catch (error) {

@@ -77,7 +77,7 @@ smart-khatha/
 │   │   ├── server.js        # Web API entrypoint
 │   │   └── worker.js        # Dedicated single-instance reminder worker entrypoint
 │   ├── scripts/             # Local dev password recovery script (env-configured, blocked in production)
-│   ├── tests/               # 32 Node test suites (unit + integration + E2E)
+│   ├── tests/               # 34 Node test suites (unit + integration + E2E)
 │   ├── Dockerfile
 │   └── .env.example
 ├── frontend/
@@ -86,7 +86,7 @@ smart-khatha/
 │   │   ├── context/         # AuthContext (cookie session + single-flight logout)
 │   │   ├── pages/           # Dashboard, Customers, Debts, Payments, Settings, Login, Register, ForgotPassword, /confirm, /dispute
 │   │   ├── services/        # api.js, tokenStorage.js (in-memory CSRF only)
-│   │   └── utils/           # formatters.js, paymentBalance.js
+│   │   └── utils/           # dashboardView.js, formatters.js, paymentBalance.js, routeParams.js
 │   ├── tests/               # Frontend unit tests
 │   └── .env.example
 ├── ml/
@@ -262,10 +262,10 @@ cd frontend && npm test && npm run build
 cd ml && pytest -q
 ```
 
-**Latest verified totals (zero application code changes since last full run):**
-- Backend: **`207/207`** passed across **`32`** suites (`fail: 0`, `cancelled: 0`, `skipped: 0`)
-- Frontend: **`4/4`** unit tests passed; production build succeeded (`49` modules)
-- ML: **`177`** passed (`2` Starlette/FastAPI deprecation warnings)
+**Latest verified totals:**
+- Backend: **`213/213`** passed across **`34`** suites (`fail: 0`, `cancelled: 0`, `skipped: 0`)
+- Frontend: **`19/19`** unit tests passed across **`4`** suites; production build succeeded (`51` modules)
+- ML: **`177`** passed (`2` Starlette/FastAPI deprecation warnings; previously verified — `ml/` unchanged during Phases 1–4.1)
 - Dependency audit (`npm audit`): `0` vulnerabilities in both `backend/` and `frontend/`
 
 ---

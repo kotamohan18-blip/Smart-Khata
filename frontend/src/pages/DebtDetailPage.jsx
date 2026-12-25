@@ -21,8 +21,8 @@ import {
   formatDate,
   formatDateTime,
   getDebtStatusMeta,
+  getPaymentDisplayMeta,
   getPaymentMethodLabel,
-  getPaymentStatusMeta,
 } from '../utils/formatters.js';
 
 export function DebtDetailPage() {
@@ -675,9 +675,7 @@ export function DebtDetailPage() {
                         </thead>
                         <tbody>
                           {payments.map((payment) => {
-                            const payStatus = getPaymentStatusMeta(
-                              payment.status
-                            );
+                            const displayMeta = getPaymentDisplayMeta(payment);
                             return (
                               <tr
                                 key={payment._id}
@@ -690,14 +688,26 @@ export function DebtDetailPage() {
                                   {payment.paymentId}
                                 </td>
                                 <td className="cell-mono cell-primary">
-                                  {formatCurrency(payment.amount)}
+                                  {formatCurrency(displayMeta.primaryAmount)}
+                                  {displayMeta.showReversedNote && (
+                                    <div className="cell-small">
+                                      Reversed{' '}
+                                      {formatCurrency(
+                                        displayMeta.reversedAmount
+                                      )}{' '}
+                                      of{' '}
+                                      {formatCurrency(
+                                        displayMeta.originalAmount
+                                      )}
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="cell-muted">
                                   {getPaymentMethodLabel(payment.paymentMethod)}
                                 </td>
                                 <td>
-                                  <span className={payStatus.className}>
-                                    {payStatus.label}
+                                  <span className={displayMeta.className}>
+                                    {displayMeta.label}
                                   </span>
                                 </td>
                                 <td className="cell-muted">
@@ -727,7 +737,7 @@ export function DebtDetailPage() {
 
                     <div className="mobile-customer-list mobile-only">
                       {payments.map((payment) => {
-                        const payStatus = getPaymentStatusMeta(payment.status);
+                        const displayMeta = getPaymentDisplayMeta(payment);
                         return (
                           <Link
                             key={payment._id}
@@ -738,14 +748,21 @@ export function DebtDetailPage() {
                               <span className="cell-mono cell-primary">
                                 {payment.paymentId}
                               </span>
-                              <span className={payStatus.className}>
-                                {payStatus.label}
+                              <span className={displayMeta.className}>
+                                {displayMeta.label}
                               </span>
                             </div>
                             <p className="cell-primary">
-                              {formatCurrency(payment.amount)} ·{' '}
+                              {formatCurrency(displayMeta.primaryAmount)} ·{' '}
                               {getPaymentMethodLabel(payment.paymentMethod)}
                             </p>
+                            {displayMeta.showReversedNote && (
+                              <p className="cell-small">
+                                Reversed{' '}
+                                {formatCurrency(displayMeta.reversedAmount)} of{' '}
+                                {formatCurrency(displayMeta.originalAmount)}
+                              </p>
+                            )}
                             <div className="customer-mobile-meta">
                               <span>{payment.note || 'No note'}</span>
                               <span>

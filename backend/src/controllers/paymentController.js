@@ -6,8 +6,10 @@ import {
 } from '../config/db.js';
 import Debt, { buildStatusTransition } from '../models/Debt.js';
 import Payment, { PAYMENT_METHODS } from '../models/Payment.js';
+import PaymentReversal from '../models/PaymentReversal.js';
 import {
   calculateDebtEffectiveBalance,
+  calculateEffectivePaymentContribution,
   fromPaise,
   resolveEffectiveSettlementMetadata,
   toPaise,
@@ -668,13 +670,88 @@ export const recordPayment = async (req, res, next) => {
   }
 };
 
+/**
+ * Attach authoritative integer-paise reversal-adjusted summary fields to
+ * already shop-scoped Payment documents without mutating persisted records.
+ * Respects `asOf` reversal visibility (`effectiveAt <= asOf && createdAt <= asOf`).
+ */
+export const enrichPaymentsWithReversals = async ({
+  shopId,
+  payments,
+  asOf = new Date(),
+}) => {
+  if (!Array.isArray(payments) || payments.length === 0) {
+    return [];
+  }
+
+  const targetShopId = String(shopId);
+  const paymentIds = payments.map((p) => p._id);
+
+  const reversalRows = await PaymentReversal.find({
+    shopId,
+    paymentId: { $in: paymentIds },
+  })
+    .select(
+      '_id shopId paymentId debtId customerId amount effectiveAt effectiveAtSource createdAt'
+    )
+    .lean();
+
+  const reversalsByPaymentId = new Map();
+  for (const r of reversalRows) {
+    if (String(r.shopId) !== targetShopId) continue;
+    const pid = String(r.paymentId);
+    const list = reversalsByPaymentId.get(pid) || [];
+    list.push(r);
+    reversalsByPaymentId.set(pid, list);
+  }
+
+  return payments.map((paymentDoc) => {
+    const plain =
+      typeof paymentDoc.toObject === 'function'
+        ? paymentDoc.toObject()
+        : { ...paymentDoc };
+    const pid = String(plain._id);
+    const did = String(plain.debtId);
+    const cid = String(plain.customerId);
+    const validReversals = (reversalsByPaymentId.get(pid) || []).filter(
+      (r) =>
+        String(r.shopId) === targetShopId &&
+        String(r.debtId) === did &&
+        String(r.customerId) === cid
+    );
+
+    const contrib = calculateEffectivePaymentContribution({
+      payment: plain,
+      reversals: validReversals,
+      asOf,
+    });
+
+    const isFullyReversed =
+      plain.status === 'reversed' ||
+      contrib.activeReversedPaise >= contrib.originalPaise;
+
+    return {
+      ...plain,
+      totalReversed: fromPaise(contrib.activeReversedPaise),
+      effectiveAmount:
+        plain.status === 'reversed' ? 0 : fromPaise(contrib.effectivePaise),
+      isFullyReversed,
+      reversalCount: contrib.activeReversalCount,
+    };
+  });
+};
+
 // GET /api/payments
 export const getPayments = async (req, res, next) => {
   if (!ensureDatabaseConnected(res)) return;
 
   try {
-    const payments = await Payment.find({ shopId: req.shopId }).sort({
+    const rawPayments = await Payment.find({ shopId: req.shopId }).sort({
       createdAt: -1,
+    });
+    const payments = await enrichPaymentsWithReversals({
+      shopId: req.shopId,
+      payments: rawPayments,
     });
 
     return res.status(200).json({
@@ -733,10 +810,14 @@ export const getDebtPayments = async (req, res, next) => {
       });
     }
 
-    const payments = await Payment.find({
+    const rawPayments = await Payment.find({
       shopId: req.shopId,
       debtId: debt._id,
     }).sort({ createdAt: -1 });
+    const payments = await enrichPaymentsWithReversals({
+      shopId: req.shopId,
+      payments: rawPayments,
+    });
 
     return res.status(200).json({
       debtId: debt._id,

@@ -41,3 +41,6 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Local design reference exports
+stitch_smart_khata_web_design_system (1)/

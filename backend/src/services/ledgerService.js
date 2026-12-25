@@ -10,24 +10,45 @@ import {
 } from './balanceService.js';
 import {
   DEFAULT_SHOP_TIMEZONE,
+  getCalendarDateInTimezone,
   getDueDateCalendarParts,
   isValidIanaTimezone,
   zonedStartOfDayUtcMs,
 } from '../utils/temporalValidation.js';
+
+const MS_PER_DAY = 86_400_000;
+const OPEN_DISPUTES_PREVIEW_LIMIT = 2;
+const RECENT_ACTIVITY_LIMIT = 8;
+
+const toValidDate = (value) => {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+
+const getShopMonthBoundsUtcMs = (asOf, shopTimezone) => {
+  const calendarDate = getCalendarDateInTimezone(asOf, shopTimezone);
+  const [year, month] = calendarDate.split('-').map(Number);
+  return {
+    monthStartUtcMs: zonedStartOfDayUtcMs(year, month, 1, shopTimezone),
+    nextMonthStartUtcMs: zonedStartOfDayUtcMs(year, month + 1, 1, shopTimezone),
+  };
+};
 
 const resolveShopTimezone = (shop) => {
   const tz = shop?.timezone;
   return tz && isValidIanaTimezone(tz) ? tz : DEFAULT_SHOP_TIMEZONE;
 };
 
-const computeIsDebtOverdue = ({
+const computeDebtOverdueState = ({
   debt,
   outstandingPaise,
   shopTimezone,
+  asOf,
   nowMs,
 }) => {
   if (debt.status !== 'confirmed' || outstandingPaise <= 0 || !debt.dueDate) {
-    return false;
+    return { isOverdue: false, daysOverdue: 0 };
   }
   const { year, month, day } = getDueDateCalendarParts(
     debt.dueDate,
@@ -39,7 +60,23 @@ const computeIsDebtOverdue = ({
     day + 1,
     shopTimezone
   );
-  return nowMs >= deadlineUtcMs;
+  if (nowMs < deadlineUtcMs) {
+    return { isOverdue: false, daysOverdue: 0 };
+  }
+
+  const dueDayUtcMs = Date.UTC(year, month - 1, day);
+  const [asOfYear, asOfMonth, asOfDay] = getCalendarDateInTimezone(
+    asOf,
+    shopTimezone
+  )
+    .split('-')
+    .map(Number);
+  const asOfDayUtcMs = Date.UTC(asOfYear, asOfMonth - 1, asOfDay);
+  const daysOverdue = Math.max(
+    1,
+    Math.floor((asOfDayUtcMs - dueDayUtcMs) / MS_PER_DAY)
+  );
+  return { isOverdue: true, daysOverdue };
 };
 
 /**
@@ -64,7 +101,7 @@ const buildScopedLedgerData = async ({
   }
 
   const [shop, debts, payments, reversals] = await Promise.all([
-    Shop.findById(shopId).select('_id shopName timezone').lean(),
+    Shop.findById(shopId).select('_id shopName timezone remindersEnabled').lean(),
     Debt.find(debtFilter).sort({ createdAt: -1 }).lean(),
     Payment.find(payFilter).sort({ createdAt: -1 }).lean(),
     PaymentReversal.find(revFilter).sort({ createdAt: 1, _id: 1 }).lean(),
@@ -134,10 +171,11 @@ const buildScopedLedgerData = async ({
     const originalPaise = toPaise(d.amount);
     const totalPaidPaise = paidPaiseByDebtId.get(did) || 0;
     const outstandingPaise = Math.max(0, originalPaise - totalPaidPaise);
-    const isOverdue = computeIsDebtOverdue({
+    const { isOverdue, daysOverdue } = computeDebtOverdueState({
       debt: d,
       outstandingPaise,
       shopTimezone,
+      asOf,
       nowMs,
     });
 
@@ -147,11 +185,13 @@ const buildScopedLedgerData = async ({
       totalPaidPaise,
       outstandingPaise,
       isOverdue,
+      daysOverdue,
     };
   });
 
   return {
     shopTimezone,
+    remindersEnabled: shop?.remindersEnabled !== false,
     asOf,
     debtSnapshots,
     debtById,
@@ -177,33 +217,81 @@ export const getShopDashboardSummary = async ({ shopId, asOf = new Date() }) => 
 
   let totalOutstandingPaise = 0;
   let pendingConfirmationsCount = 0;
+  let pendingConfirmationsPaise = 0;
   let overdueDebtsCount = 0;
+  let overduePaise = 0;
+  let disputedDebtsCount = 0;
   let confirmedDebtsCount = 0;
   let settledDebtsCount = 0;
 
+  const confirmedOutstandingCustomerIds = new Set();
+  const overdueCustomerIds = new Set();
+  const openDisputesPreview = [];
+
   for (const snap of ledger.debtSnapshots) {
     const { status } = snap.debt;
+    const customerIdStr = String(snap.debt.customerId);
+
     if (status === 'pending_confirmation') {
       pendingConfirmationsCount += 1;
+      pendingConfirmationsPaise += snap.originalPaise;
     } else if (status === 'confirmed') {
       confirmedDebtsCount += 1;
       totalOutstandingPaise += snap.outstandingPaise;
+      if (snap.outstandingPaise > 0) {
+        confirmedOutstandingCustomerIds.add(customerIdStr);
+      }
       if (snap.isOverdue) {
         overdueDebtsCount += 1;
+        overduePaise += snap.outstandingPaise;
+        overdueCustomerIds.add(customerIdStr);
+      }
+    } else if (status === 'disputed') {
+      disputedDebtsCount += 1;
+      if (openDisputesPreview.length < OPEN_DISPUTES_PREVIEW_LIMIT) {
+        const customer = customerById.get(customerIdStr);
+        openDisputesPreview.push({
+          _id: snap.debt._id,
+          transactionId: snap.debt.transactionId,
+          customerId: snap.debt.customerId,
+          customerName: customer?.name || null,
+          originalAmount: fromPaise(snap.originalPaise),
+          createdAt: snap.debt.createdAt,
+        });
       }
     } else if (status === 'settled') {
       settledDebtsCount += 1;
     }
   }
 
-  const recentPayments = ledger.payments.slice(0, 5).map((p) => {
+  const { monthStartUtcMs, nextMonthStartUtcMs } = getShopMonthBoundsUtcMs(
+    ledger.asOf,
+    ledger.shopTimezone
+  );
+  const validPayments = ledger.payments.filter((p) =>
+    ledger.paymentContribs.has(String(p._id))
+  );
+
+  let currentMonthCollectedPaise = 0;
+  let currentMonthPaymentsCount = 0;
+  for (const p of validPayments) {
     const info = ledger.paymentContribs.get(String(p._id));
-    const contrib = info?.contrib || {
-      originalPaise: toPaise(p.amount),
-      activeReversedPaise: 0,
-      effectivePaise: toPaise(p.amount),
-      totalReversalCount: 0,
-    };
+    const contrib = info.contrib;
+    const effectiveDate = toValidDate(p.paidAt) || toValidDate(p.createdAt);
+    if (
+      effectiveDate &&
+      effectiveDate.getTime() >= monthStartUtcMs &&
+      effectiveDate.getTime() < nextMonthStartUtcMs &&
+      contrib.effectivePaise > 0
+    ) {
+      currentMonthCollectedPaise += contrib.effectivePaise;
+      currentMonthPaymentsCount += 1;
+    }
+  }
+
+  const mapPaymentSummary = (p) => {
+    const info = ledger.paymentContribs.get(String(p._id));
+    const contrib = info.contrib;
     const customer = customerById.get(String(p.customerId));
     const debt = ledger.debtById.get(String(p.debtId));
 
@@ -215,34 +303,94 @@ export const getShopDashboardSummary = async ({ shopId, asOf = new Date() }) => 
       customerId: p.customerId,
       customerName: customer?.name || null,
       paymentMethod: p.paymentMethod,
+      status: p.status,
       originalAmount: fromPaise(contrib.originalPaise),
       totalReversed: fromPaise(contrib.activeReversedPaise),
       effectiveAmount: fromPaise(contrib.effectivePaise),
+      isFullyReversed: contrib.totalReversedPaise >= contrib.originalPaise,
       reversalCount: contrib.totalReversalCount,
       paidAt: p.paidAt || null,
       createdAt: p.createdAt,
     };
-  });
+  };
 
-  const recentDebts = ledger.debtSnapshots.slice(0, 5).map((snap) => {
+  const mapDebtSummary = (snap) => {
     const customer = customerById.get(String(snap.debt.customerId));
     return {
       _id: snap.debt._id,
       transactionId: snap.debt.transactionId,
       customerId: snap.debt.customerId,
       customerName: customer?.name || null,
+      description: snap.debt.description,
       status: snap.debt.status,
       dueDate: snap.debt.dueDate,
       isOverdue: snap.isOverdue,
+      daysOverdue: snap.daysOverdue,
       originalAmount: fromPaise(snap.originalPaise),
       totalPaid: fromPaise(snap.totalPaidPaise),
       outstandingBalance: fromPaise(snap.outstandingPaise),
       createdAt: snap.debt.createdAt,
     };
-  });
+  };
+
+  const recentPayments = validPayments.slice(0, 5).map(mapPaymentSummary);
+  const recentDebts = ledger.debtSnapshots.slice(0, 5).map(mapDebtSummary);
+
+  const recentActivity = [
+    ...ledger.debtSnapshots.map((snap) => {
+      const summary = mapDebtSummary(snap);
+      return {
+        type: 'debt',
+        id: summary._id,
+        transactionId: summary.transactionId,
+        customerId: summary.customerId,
+        customerName: summary.customerName,
+        description: summary.description,
+        status: summary.status,
+        dueDate: summary.dueDate,
+        isOverdue: summary.isOverdue,
+        daysOverdue: summary.daysOverdue,
+        amount: summary.originalAmount,
+        originalAmount: summary.originalAmount,
+        totalPaid: summary.totalPaid,
+        outstandingBalance: summary.outstandingBalance,
+        timestamp: summary.createdAt,
+      };
+    }),
+    ...validPayments.map((p) => {
+      const summary = mapPaymentSummary(p);
+      return {
+        type: 'payment',
+        id: summary._id,
+        paymentId: summary.paymentId,
+        debtId: summary.debtId,
+        debtTransactionId: summary.debtTransactionId,
+        customerId: summary.customerId,
+        customerName: summary.customerName,
+        paymentMethod: summary.paymentMethod,
+        status: summary.status,
+        isFullyReversed: summary.isFullyReversed,
+        amount: summary.effectiveAmount,
+        originalAmount: summary.originalAmount,
+        totalReversed: summary.totalReversed,
+        reversalCount: summary.reversalCount,
+        paidAt: summary.paidAt,
+        createdAt: summary.createdAt,
+        timestamp: summary.paidAt || summary.createdAt,
+      };
+    }),
+  ]
+    .sort((a, b) => {
+      const aMs = toValidDate(a.timestamp)?.getTime() || 0;
+      const bMs = toValidDate(b.timestamp)?.getTime() || 0;
+      if (bMs !== aMs) return bMs - aMs;
+      return String(b.id).localeCompare(String(a.id));
+    })
+    .slice(0, RECENT_ACTIVITY_LIMIT);
 
   return {
     shopTimezone: ledger.shopTimezone,
+    remindersEnabled: ledger.remindersEnabled,
     asOf: ledger.asOf,
     metrics: {
       totalOutstandingBalance: fromPaise(totalOutstandingPaise),
@@ -251,12 +399,21 @@ export const getShopDashboardSummary = async ({ shopId, asOf = new Date() }) => 
       activeCustomersCount,
       totalCustomersCount: customers.length,
       pendingConfirmationsCount,
+      pendingConfirmationsAmount: fromPaise(pendingConfirmationsPaise),
       overdueDebtsCount,
+      overdueAmount: fromPaise(overduePaise),
+      overdueCustomersCount: overdueCustomerIds.size,
+      confirmedOutstandingCustomersCount: confirmedOutstandingCustomerIds.size,
+      disputedDebtsCount,
+      currentMonthCollectedAmount: fromPaise(currentMonthCollectedPaise),
+      currentMonthPaymentsCount,
       confirmedDebtsCount,
       settledDebtsCount,
     },
     recentPayments,
     recentDebts,
+    openDisputesPreview,
+    recentActivity,
   };
 };
 

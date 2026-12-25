@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../components/AppShell.jsx';
 import { RecordPaymentForm } from '../components/RecordPaymentForm.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -9,14 +9,19 @@ import {
   PAYMENT_METHOD_OPTIONS,
   formatCurrency,
   formatDateTime,
+  getPaymentDisplayMeta,
   getPaymentMethodLabel,
-  getPaymentStatusMeta,
 } from '../utils/formatters.js';
+import {
+  isCreateActionRequested,
+  updateActionSearchParams,
+} from '../utils/routeParams.js';
 
 export function PaymentsPage() {
   const { shop, logout } = useAuth();
   const shopTimezone = shop?.timezone || DEFAULT_SHOP_TIMEZONE;
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [payments, setPayments] = useState([]);
   const [debts, setDebts] = useState([]);
@@ -27,8 +32,18 @@ export function PaymentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState('all');
 
-  const [showRecordForm, setShowRecordForm] = useState(false);
+  const showRecordForm = isCreateActionRequested(searchParams);
   const [successMessage, setSuccessMessage] = useState('');
+
+  const openRecordForm = () => {
+    setSearchParams((prev) => updateActionSearchParams(prev, true));
+  };
+
+  const closeRecordForm = () => {
+    setSearchParams((prev) => updateActionSearchParams(prev, false), {
+      replace: true,
+    });
+  };
 
   const handleUnauthorized = useCallback(() => {
     logout();
@@ -112,7 +127,7 @@ export function PaymentsPage() {
   }, [payments, methodFilter, searchQuery, debtMap]);
 
   const handlePaymentSuccess = async (result) => {
-    setShowRecordForm(false);
+    closeRecordForm();
     const payId = result.payment?.paymentId || '';
     const settledNote =
       result.balance?.debtStatus === 'settled'
@@ -184,7 +199,11 @@ export function PaymentsPage() {
             className={showRecordForm ? 'btn btn-outline' : 'btn btn-primary'}
             onClick={() => {
               setSuccessMessage('');
-              setShowRecordForm((prev) => !prev);
+              if (showRecordForm) {
+                closeRecordForm();
+              } else {
+                openRecordForm();
+              }
             }}
           >
             {showRecordForm ? 'Cancel' : '+ Record Payment'}
@@ -224,7 +243,7 @@ export function PaymentsPage() {
               eligibleDebts={confirmedDebts}
               customerMap={customerMap}
               onSuccess={handlePaymentSuccess}
-              onCancel={() => setShowRecordForm(false)}
+              onCancel={closeRecordForm}
               onUnauthorized={handleUnauthorized}
             />
           ))}
@@ -256,7 +275,7 @@ export function PaymentsPage() {
               <button
                 type="button"
                 className="btn btn-primary empty-cta"
-                onClick={() => setShowRecordForm(true)}
+                onClick={openRecordForm}
               >
                 + Record Payment
               </button>
@@ -307,7 +326,7 @@ export function PaymentsPage() {
                   {filteredPayments.map((payment) => {
                     const customer = customerMap.get(payment.customerId);
                     const debt = debtMap.get(payment.debtId);
-                    const statusMeta = getPaymentStatusMeta(payment.status);
+                    const displayMeta = getPaymentDisplayMeta(payment);
 
                     return (
                       <tr
@@ -331,14 +350,20 @@ export function PaymentsPage() {
                           {debt ? debt.transactionId : payment.debtId}
                         </td>
                         <td className="cell-mono cell-primary">
-                          {formatCurrency(payment.amount)}
+                          {formatCurrency(displayMeta.primaryAmount)}
+                          {displayMeta.showReversedNote && (
+                            <div className="cell-small">
+                              Reversed {formatCurrency(displayMeta.reversedAmount)} of{' '}
+                              {formatCurrency(displayMeta.originalAmount)}
+                            </div>
+                          )}
                         </td>
                         <td className="cell-muted">
                           {getPaymentMethodLabel(payment.paymentMethod)}
                         </td>
                         <td>
-                          <span className={statusMeta.className}>
-                            {statusMeta.label}
+                          <span className={displayMeta.className}>
+                            {displayMeta.label}
                           </span>
                         </td>
                         <td className="cell-muted">
@@ -367,7 +392,7 @@ export function PaymentsPage() {
               {filteredPayments.map((payment) => {
                 const customer = customerMap.get(payment.customerId);
                 const debt = debtMap.get(payment.debtId);
-                const statusMeta = getPaymentStatusMeta(payment.status);
+                const displayMeta = getPaymentDisplayMeta(payment);
 
                 return (
                   <Link
@@ -379,14 +404,20 @@ export function PaymentsPage() {
                       <span className="cell-mono cell-primary">
                         {payment.paymentId}
                       </span>
-                      <span className={statusMeta.className}>
-                        {statusMeta.label}
+                      <span className={displayMeta.className}>
+                        {displayMeta.label}
                       </span>
                     </div>
                     <p className="cell-primary">
-                      {formatCurrency(payment.amount)} ·{' '}
+                      {formatCurrency(displayMeta.primaryAmount)} ·{' '}
                       {getPaymentMethodLabel(payment.paymentMethod)}
                     </p>
+                    {displayMeta.showReversedNote && (
+                      <p className="cell-small">
+                        Reversed {formatCurrency(displayMeta.reversedAmount)} of{' '}
+                        {formatCurrency(displayMeta.originalAmount)}
+                      </p>
+                    )}
                     <div className="customer-mobile-meta">
                       <span>{customer ? customer.name : 'Customer'}</span>
                       <span className="cell-mono">

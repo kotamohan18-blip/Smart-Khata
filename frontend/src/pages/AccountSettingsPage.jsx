@@ -16,6 +16,7 @@ import {
   COMMON_SHOP_TIMEZONES,
   DEFAULT_SHOP_TIMEZONE,
 } from '../utils/formatters.js';
+import { formatRecoveryOtpMessage } from '../utils/dashboardView.js';
 
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -112,7 +113,7 @@ export function AccountSettingsPage() {
       setRecoveryOtp('');
       setRecoveryCooldown(Number(data.cooldownSeconds || 60));
       setRecoverySuccess(
-        `${data.message} (In local development, check the backend terminal for the email OTP log.)`
+        formatRecoveryOtpMessage(data, { isDev: Boolean(import.meta.env.DEV) })
       );
     } catch (err) {
       if (err.status === 401) {
