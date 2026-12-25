@@ -28,6 +28,31 @@ Digital transaction confirmation, immutable payment/reversal tracking, and trans
 
 ---
 
+## Application Screenshots
+
+> *All screenshots below use fictional demo data (`Deccan Provisions (Demo)`, RFC 2606 `.example` emails, and `9000000xxx` placeholder phone numbers).*
+
+### Desktop & Mobile Dashboard
+
+| Desktop Dashboard (`1280×800`) | Mobile Dashboard (`390×844`) |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard-desktop.png" alt="Smart Khata desktop shopkeeper dashboard showing KPI cards, quick actions, recent activity with reversed and pending statuses, and Needs Attention Today panel" width="600" /> | <img src="docs/screenshots/dashboard-mobile.png" alt="Smart Khata mobile shopkeeper dashboard at 390x844 showing stacked KPI cards, top header with API Online status, and fixed 4-tab bottom navigation" width="210" /> |
+| Live KPIs (outstanding balance, monthly collections, pending OTPs, overdue), Counter Quick Actions, Recent Activity, and Needs Attention Today. | Responsive mobile layout with compact top header, stacked KPI cards, and fixed bottom navigation (`Home`, `Customers`, `Payments`, `Disputes`). |
+
+### Core Shopkeeper Workflows (Desktop)
+
+| Customers Directory | Payments & Reversal Statuses |
+| :---: | :---: |
+| <img src="docs/screenshots/customers-desktop.png" alt="Smart Khata customers list showing search, filters, sorting, active status, outstanding balances, and overdue indicator" width="440" /> | <img src="docs/screenshots/payments-desktop.png" alt="Smart Khata payments history showing Completed, Partial reversal, and Reversed statuses with effective and reversed amounts" width="440" /> |
+| Shop-scoped customer directory with search, status filters, sorting, outstanding balances, and overdue counts. | Payment history displaying `Completed`, `Partial reversal`, and `Reversed` (`₹0.00` effective) badges alongside reversed amounts. |
+
+| Debt Detail & Payment Reversals | Dispute Review & Audit History |
+| :---: | :---: |
+| <img src="docs/screenshots/debt-detail-reversals-desktop.png" alt="Smart Khata debt detail page for SK-DEMO-006 showing original, paid, and outstanding balances with partial and full payment reversals and cancellation guard" width="440" /> | <img src="docs/screenshots/dispute-detail-desktop.png" alt="Smart Khata disputed debt detail page for SK-DEMO-003 showing dispute resolution form and append-only audit event DSP-DEMO-001" width="440" /> |
+| Confirmed debt view showing reversal-adjusted balances (`₹2,800.00` original, `₹750.00` paid, `₹2,050.00` outstanding), payment history, cancellation guard, and reminder status. | Disputed entry view locking OTP/payments while presenting the shopkeeper resolution form and append-only dispute audit history (`DSP-DEMO-001`). |
+
+---
+
 ## Key Engineering Decisions
 
 - **Integer paise arithmetic:** Monetary calculations convert INR amounts (`<= 2` decimal places, capped at `1_000_000_000` INR per single entry) to exact integer paise (`1 INR = 100 paise`) to eliminate floating-point rounding drift.
